@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brain_guard as bg  # noqa: E402
 import catalog_tools as ct  # noqa: E402
 import plan_report  # noqa: E402
+import shot_events as se  # noqa: E402
 import timeline_core as core  # noqa: E402
 
 log = logging.getLogger("planner")
@@ -68,7 +69,8 @@ MAX_CATALOG_LINES = 360    # keeps the prompt small enough for lite models; the 
 def load_catalog(path: str | None, ctx: dict) -> list[dict]:
     """
     Catalog format: JSON list of {"source_video_file","start","end","shot_type","quality"(1-5, optional)}.
-    Bad rows are dropped with a log line, never trusted.
+    v2 (detailed labelling) adds optional "event" (goal_1 ...), "role" (live/replay/celebration/reaction), "view", "moment".
+    Bad rows are dropped with a log line, never trusted; a bad optional field is left out.
     """
     if not path:
         return []
@@ -89,9 +91,19 @@ def load_catalog(path: str | None, ctx: dict) -> list[dict]:
                 raise ValueError("bad source or window")
             if typ == "reject":
                 continue
-            good.append({"source_video_file": name, "start": round(a, 3), "end": round(b, 3),
-                         "shot_type": typ if typ in taxonomy else "unclassified",
-                         "quality": int(r.get("quality", 3))})
+            seg = {"source_video_file": name, "start": round(a, 3), "end": round(b, 3),
+                   "shot_type": typ if typ in taxonomy else "unclassified",
+                   "quality": int(r.get("quality", 3))}
+            ev, role, view = str(r.get("event", "")), str(r.get("role", "")), str(r.get("view", ""))
+            if se.EVENT_RE.match(ev):
+                seg["event"] = ev
+            if role in se.ROLES:
+                seg["role"] = role
+            if view in se.VIEWS:
+                seg["view"] = view
+            if r.get("moment"):
+                seg["moment"] = se.clean_text(r["moment"])
+            good.append(seg)
         except (KeyError, ValueError, TypeError):
             dropped += 1
     if dropped:
@@ -137,9 +149,25 @@ def build_prompt(ctx: dict, errors: list[str] | None = None, previous: str | Non
                      "and then uses the others before fans or celebration; "
                      "(3) a celebration clip in main comes ONLY directly after a goal or penalty_goal clip (same source, within 25 s after it, "
                      "at most 3 s); (4) build each goal from 2-3 short parts in time order; (5) quality 2 segments only when a section would be short.")
-        lines.append("CATALOG (file|start|end|shot_type|quality). A shot's whole window must sit inside ONE catalog "
-                     "segment of the same shot_type:")
-        lines += [f"{g['source_video_file']}|{g['start']}|{g['end']}|{g['shot_type']}|{g['quality']}" for g in top]
+        if any(g.get("event") for g in cat):           # v2: detailed labelling
+            lines.append("EVENTS (v2 detailed labelling). Catalog rows with the same event id show the SAME moment: goal_1 is the "
+                         "first goal, with its live shot, its replays from other camera angles, the reactions and ITS OWN celebration; "
+                         "skill_4 is one dribble or skill move, possibly seen wide and close; chance_2 is one near miss. "
+                         "role = live | replay | celebration | reaction; view = wide | medium | close. The goals and chances:\n"
+                         + ("\n".join(se.describe(cat)) or "(none found)"))
+            lines.append("EVENT RULES (the code warns when one is broken): (a) build a goal only from its own event's parts, live "
+                         "shot first; a replay from another view may follow it; (b) a celebration in main must be the celebration "
+                         "of the goal right before it (the same event id); (c) never use two parts of one event with the same "
+                         "view, because the same camera shows the same footage (G7); (d) different event ids are different "
+                         "moments: never mix parts of two goals, and never show one moment in two places of the video.")
+            lines.append("CATALOG (file|start|end|shot_type|quality|event|role|view|what happens). A shot's whole window must sit "
+                         "inside ONE catalog segment of the same shot_type:")
+            lines += [f"{g['source_video_file']}|{g['start']}|{g['end']}|{g['shot_type']}|{g['quality']}|{g.get('event', '-')}|"
+                      f"{g.get('role', '-')}|{g.get('view', '-')}|{g.get('moment', '')}" for g in top]
+        else:
+            lines.append("CATALOG (file|start|end|shot_type|quality). A shot's whole window must sit inside ONE catalog "
+                         "segment of the same shot_type:")
+            lines += [f"{g['source_video_file']}|{g['start']}|{g['end']}|{g['shot_type']}|{g['quality']}" for g in top]
     else:
         lines.append("CATALOG: none. Shot types are unknown, so use shot_type \"unclassified\" for every shot and "
                      "spread clips across all sources and across each source's length.")

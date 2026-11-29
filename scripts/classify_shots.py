@@ -5,7 +5,11 @@ the catalog that script_planner.py reads (--catalog).
 
 Input  (made by the existing stages): <shots-dir>/<src>_rows.json   rows: {id, s, e, shot_start, shot_end, motion}
                                       <shots-dir>/<src>_sheet_<kk>.jpg   8 rows per sheet (rows[kk*8:(kk+1)*8])
-Output: JSON list [{source_video_file, start, end, shot_type, quality}] (contiguous same-type rows are merged).
+Output: JSON list [{source_video_file, start, end, shot_type, quality, event, role, view, moment}] (contiguous rows of one
+        camera shot with the same type, event and role are merged).
+Workflow v2 (testing, owner 29 Nov 2026): detailed labelling. Every row also gets a view (wide / medium / close), a replay
+flag and a short description of what happens; shot_events.py then groups the rows into numbered moments (goal_1 with its
+live shot, replays and own celebration; skill_4; chance_2 ...). Replays without graphics are no longer rejected.
 
 Gemini only LABELS. Every answer is validated here: unknown ids are ignored, unknown types become
 "unclassified", quality is clamped to 1-5, and rows Gemini did not answer stay unlabelled (they are dropped,
@@ -29,6 +33,7 @@ from typing import Any, Callable
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import shot_events as se  # noqa: E402
 import timeline_core as core  # noqa: E402
 
 log = logging.getLogger("classify_shots")
@@ -70,22 +75,35 @@ def build_prompt(ids: list[str], types: list[str]) -> str:
     return (
         "You label football (soccer) highlight footage. The image is a contact sheet. Each ROW is one clip window: "
         "the left column shows the row id (yellow), its time range, duration and a motion number; the four pictures "
-        "are frames from that window in time order.\n"
+        "are frames from that window in time order. The rows are in time order (top row = earliest).\n"
         "Label EVERY row with exactly one shot_type from this list:\n" + lines + "\n"
-        "- reject: referee, bench or staff close-ups, replays or graphics overlays, scoreboards, black or blurred "
+        "- reject: referee, bench or staff close-ups, graphics overlays, scoreboards, black or blurred "
         "frames, anything unusable\n"
         "This footage comes from highlight compilations: most rows are open play, so label dribbling, ball control, passes, "
         "runs and 1v1 duels with the matching skill type and keep \"goal\" for the moment the ball is in the net. "
         "Phone-quality or shaky bus, tunnel and dressing-room scenes are still valuable: label them, with a low quality number.\n"
         "Also give quality 1-5 (5 = sharp, steady, clearly framed; 1 = blurry, shaky, obstructed). "
         "Judge only what is visible. Do not identify anyone by face. If unsure use \"reject\" with quality 1.\n"
-        "Return JSON only, exactly: {\"rows\":[{\"id\":\"<row id>\",\"shot_type\":\"<type>\",\"quality\":<1-5>}]} "
+        "Also give for every row:\n"
+        "- view: \"wide\" (players small, much of the pitch), \"medium\", or \"close\" (one or two players fill the frame).\n"
+        "- replay: true if the row replays an earlier moment (slow motion, another camera angle of the same action, a replay "
+        "logo just before it), else false. A replay without graphics overlays is usable: label what it shows and set replay true.\n"
+        "- same_moment: true if the row shows the SAME moment as the row directly above it (the same goal from another angle, "
+        "its replay, its celebration, the same dribble continuing), false if a new moment starts. false for the top row.\n"
+        "- moment: what happens, at most 12 words, no names (example: \"left-foot curler into the top corner, keeper dives\").\n"
+        "Return JSON only, exactly: {\"rows\":[{\"id\":\"<row id>\",\"shot_type\":\"<type>\",\"quality\":<1-5>,"
+        "\"view\":\"wide|medium|close\",\"replay\":false,\"same_moment\":false,\"moment\":\"<text>\"}]} "
         "with exactly these ids, once each: " + json.dumps(ids)
     )
 
 
-def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str, tuple[str, int]]:
-    """Validate a model answer. Returns {row_id: (shot_type, quality)} for rows that were answered sensibly."""
+def _flag(v: object) -> bool:
+    return v is True or str(v).strip().lower() in ("true", "yes", "1")
+
+
+def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str, tuple[str, int, dict]]:
+    """Validate a model answer. Returns {row_id: (shot_type, quality, info)} for rows that were answered sensibly.
+    info (v2) = {view, replay, same_prev, moment}; a missing or odd value is simply left out (old-style answers still work)."""
     if not text:
         return {}
     try:
@@ -93,7 +111,7 @@ def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str,
         items = data["rows"] if isinstance(data, dict) else data
     except (ValueError, KeyError, TypeError):
         return {}
-    out: dict[str, tuple[str, int]] = {}
+    out: dict[str, tuple[str, int, dict]] = {}
     for it in items if isinstance(items, list) else []:
         try:
             rid = str(it["id"])
@@ -102,14 +120,17 @@ def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str,
             typ = str(it.get("shot_type", "reject"))
             typ = typ if typ in types or typ == "reject" else "unclassified"
             q = max(1, min(5, int(round(float(it.get("quality", 3))))))
-            out[rid] = (typ, q)
+            view = str(it.get("view", "")).strip().lower()
+            info = {"view": view if view in se.VIEWS else None, "replay": _flag(it.get("replay")),
+                    "same_prev": _flag(it.get("same_moment")) and rid != ids[0], "moment": se.clean_text(it.get("moment"))}
+            out[rid] = (typ, q, info)
         except (KeyError, TypeError, ValueError):
             continue
     return out
 
 
 def classify_sheet(ask: Callable[..., Any], sheet: Path, ids: list[str], types: list[str],
-                   why: list[str] | None = None) -> dict[str, tuple[str, int]]:
+                   why: list[str] | None = None) -> dict[str, tuple[str, int, dict]]:
     """Ask for one sheet (2 attempts). `why` collects a short reason for every failed attempt."""
     prompt = build_prompt(ids, types)
     for attempt in (1, 2):
@@ -129,22 +150,40 @@ def classify_sheet(ask: Callable[..., Any], sheet: Path, ids: list[str], types: 
     return {}
 
 
-def merge_rows(rows: list[dict], labels: dict[str, tuple[str, int]], min_quality: int) -> list[dict]:
-    """Rows -> catalog segments. Contiguous rows of one shot with the same type are merged (quality = minimum)."""
+def usable(labels: dict, min_quality: int) -> dict:
+    return {k: v for k, v in labels.items() if v[0] != "reject" and v[1] >= min_quality}
+
+
+def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
+               events: dict[str, tuple[str, str]] | None = None) -> list[dict]:
+    """Rows -> catalog segments. Contiguous rows of one camera shot with the same type, event and role are merged
+    (quality = minimum). v2: each segment carries event, role, view and moment when known."""
     segs: list[dict] = []
+    events = events or {}
     for r in sorted(rows, key=lambda r: (r["src"], r["s"])):
         lab = labels.get(r["id"])
         if not lab or lab[0] == "reject" or lab[1] < min_quality:
             continue
-        typ, q = lab
+        typ, q = lab[0], lab[1]
+        info = lab[2] if len(lab) > 2 else {}
+        ev, role = events.get(r["id"], (None, None))
         last = segs[-1] if segs else None
         if (last and last["source_video_file"] == f"{r['src']}.mp4" and last["shot_type"] == typ
-                and last["_shot"] == r["shot_start"] and abs(r["s"] - last["end"]) <= 0.06):
+                and last["_shot"] == r["shot_start"] and abs(r["s"] - last["end"]) <= 0.06
+                and last.get("event") == ev and last.get("role") == role):
             last["end"] = round(r["e"], 3)
             last["quality"] = min(last["quality"], q)
+            if not last.get("view") and info.get("view"):
+                last["view"] = info["view"]
+            if not last.get("moment") and info.get("moment"):
+                last["moment"] = info["moment"]
         else:
-            segs.append({"source_video_file": f"{r['src']}.mp4", "start": round(r["s"], 3), "end": round(r["e"], 3),
-                         "shot_type": typ, "quality": q, "_shot": r["shot_start"]})
+            seg = {"source_video_file": f"{r['src']}.mp4", "start": round(r["s"], 3), "end": round(r["e"], 3),
+                   "shot_type": typ, "quality": q, "_shot": r["shot_start"]}
+            for k, v in (("event", ev), ("role", role), ("view", info.get("view")), ("moment", info.get("moment"))):
+                if v:
+                    seg[k] = v
+            segs.append(seg)
     for s in segs:
         s.pop("_shot", None)
     return segs
@@ -199,7 +238,10 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
         (sleep or time.sleep)(wait)
         label_jobs(pending, min(2, workers))
         pending = [j for j in jobs if weak(j)]
-    segs = merge_rows(all_rows, labels, min_quality)
+    ev_stats: dict = {}
+    events = se.assign(all_rows, usable(labels, min_quality), srcs, ask,
+                       set(template["constraints"].get("skill_types", [])), ev_stats)
+    segs = merge_rows(all_rows, labels, min_quality, events)
     seconds: dict[str, float] = {}
     for s in segs:
         seconds[s["shot_type"]] = round(seconds.get(s["shot_type"], 0.0) + s["end"] - s["start"], 1)
@@ -209,7 +251,7 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
     stats = {"rows": len(all_rows), "labelled": len(labels), "sheets": len(jobs), "segments": len(segs),
              "rejected_rows": rejected, "too_low_quality_rows": lowq, "row_seconds": row_s,
              "seconds_by_type": dict(sorted(seconds.items())),
-             "sheets_unanswered": len(pending), "retry_rounds": rounds_used, "fail_reasons": dict(Counter(why))}
+             "sheets_unanswered": len(pending), "retry_rounds": rounds_used, "fail_reasons": dict(Counter(why)), **ev_stats}
     return segs, stats
 
 

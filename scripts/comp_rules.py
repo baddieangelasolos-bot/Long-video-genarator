@@ -4,10 +4,13 @@ comp_rules.py - composition rules that decide WHAT is in the video (timeline_cor
  C-INTRO  intro must use bus / player-exit / dressing-room footage when it exists (I1, I2, I7)   same
  C-CELEB  a celebration in main only directly after a goal or penalty goal (M14)                always an error
  C-DUP    no window inside an excluded duplicate range (G7)                                       always an error
+ W-EVENT  v2 (detailed labelling): a main celebration of another goal, or one event shown twice from the same view
+          (two different catalog segments)                                                        warning only
 """
 from __future__ import annotations
 
 import catalog_tools as ct
+import shot_events as se
 
 
 def check(shots: list[dict], ctx: dict, strict: bool = True) -> tuple[list[str], list[str]]:
@@ -54,6 +57,22 @@ def check(shots: list[dict], ctx: dict, strict: bool = True) -> tuple[list[str],
         if share < need - 0.005:
             msg = f"C-SKILL: skill clips are {share:.0%} of main, need at least {need:.0%} (rule M13)"
             (soft if have >= need * main_dur * 1.1 else warns).append(msg)
+
+    if any(g.get("event") for g in cat):              # W-EVENT (v2): warnings only, a plan is never rejected for them
+        segs = [se.segment_at(cat, s["source_video_file"], s["shot_type"], s["trim_start"],
+                              s["trim_start"] + s["duration"] * s["speed_multiplier"]) for s in shots]
+        seen: dict[tuple, int] = {}
+        for i, (s, g) in enumerate(zip(shots, segs)):
+            if not g or not g.get("event"):
+                continue
+            if s["section"] == "main" and s["shot_type"] == "celebration" and i and segs[i - 1] \
+                    and segs[i - 1].get("event") and segs[i - 1]["event"] != g["event"]:
+                warns.append(f"W-EVENT {s['shot_id']}: celebration of {g['event']} follows {segs[i - 1]['event']}")
+            if g.get("view"):
+                k = (g["event"], g["view"])
+                if k in seen and seen[k] != id(g):
+                    warns.append(f"W-EVENT {s['shot_id']}: {g['event']} is shown twice from the {g['view']} view (same footage, G7)")
+                seen.setdefault(k, id(g))
 
     intro = [s for s in shots if s["section"] == "intro"]
     scenes = set(cons.get("intro_scene_types", []))

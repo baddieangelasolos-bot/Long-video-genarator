@@ -598,7 +598,7 @@ class TestClassifyShots(unittest.TestCase):
                 calls.append(role)
                 return json.dumps(answer), "fake"
             segs, stats = cs.run(d, ["s01"], core.load_template(TEMPLATE), ask)
-            self.assertEqual(calls, ["vision"])
+            self.assertEqual(calls, ["vision", "json"])     # v2: one labelling sheet, then one moment-grouping call per source
             self.assertEqual([(s["shot_type"], s["start"], s["end"], s["quality"]) for s in segs],
                              [("close_skill", 0.1, 16.1, 4), ("goal", 30.1, 38.1, 4), ("unclassified", 38.1, 46.1, 5)])
             self.assertEqual(stats["labelled"], 5)

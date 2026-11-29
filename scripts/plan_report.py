@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import catalog_tools as ct
+import shot_events as se
 import timeline_core as core
+
+WORKFLOW_VERSION = "v2 (testing): detailed labelling, numbered moments such as goal_1 with its replays and celebration"
 
 
 def _fmt(d: dict[str, float]) -> str:
@@ -58,7 +61,15 @@ def build(ctx: dict, timeline: list[dict], planner: str) -> dict:
     cel = mains.get("celebration", [0, 0.0])[0]
     plan_line = (f"Main part: skills {skill_used / main_s:.0%}, goals/penalty {goal_s / main_s:.0%}, "
                  f"{cel} celebration clip(s) after goals, wide {mains.get('wide', [0, 0.0])[1] / main_s:.0%}.")
+    ev_used: dict[str, list[str]] = {}
+    for s in timeline:
+        g = se.segment_at(cat, s["source_video_file"], s["shot_type"], s["trim_start"],
+                          s["trim_start"] + s["duration"] * s.get("speed_multiplier", 1.0)) if cat else None
+        if g and g.get("event") and g["event"].rsplit("_", 1)[0] in ("goal", "penalty", "chance"):
+            ev_used.setdefault(g["event"], []).append(f"{g.get('role', 'live')} {g.get('view', '-')}")
     return {"planner": planner, "target_s": target, "budgets_s": bud, "supply_s": sup,
+            "events_found": se.counts(cat), "goal_events": se.describe(cat, limit=8),
+            "events_used": [f"{e}: {', '.join(v)}" for e, v in ev_used.items()],
             "used": {sec: {t: v for t, v in d.items()} for sec, d in used.items()},
             "shortages": short, "info": info, "plan_line": plan_line,
             "skill_share_main": round(skill_used / main_s, 3)}
@@ -72,6 +83,9 @@ def text(rep: dict, cat_stats: dict | None = None, dups: dict | None = None) -> 
         L.append("WARNING: shot labelling failed (see Labelling below). The USED lines show the types the planner ASSIGNED, "
                  "not checked footage: scenes are effectively random. Run again later for a properly labelled video.")
     L.append(f"FOOTAGE FOUND (seconds by type): {_fmt(rep['supply_s'])}")
+    if rep.get("events_found"):
+        L.append("MOMENTS FOUND: " + ", ".join(f"{k} x{v}" for k, v in rep["events_found"].items()))
+        L += ["  " + x for x in rep.get("goal_events", [])]
     if cat_stats:
         L.append(f"Labelling: {cat_stats.get('labelled', 0)} of {cat_stats.get('rows', 0)} windows labelled; "
                  f"{cat_stats.get('rejected_rows', 0)} rejected as unusable, {cat_stats.get('too_low_quality_rows', 0)} too poor in quality.")
@@ -82,9 +96,12 @@ def text(rep: dict, cat_stats: dict | None = None, dups: dict | None = None) -> 
         L.append(f"{sec.upper()} USED ({rep['budgets_s'].get(sec, 0):.0f}s){' [unverified]' if mostly_blind else ''}: "
                  + (", ".join(f"{t} x{v[0]} ({v[1]:.0f}s)" for t, v in u.items()) or "nothing"))
     L.append(rep["plan_line"])
+    if rep.get("events_found"):
+        L.append("GOALS/CHANCES USED: " + ("; ".join(rep.get("events_used", [])) or "none"))
     L += ["MISSING / SHORT: " + x for x in rep["shortages"]] or []
     if not rep["shortages"]:
         L.append("MISSING / SHORT: nothing, every wanted clip type had enough footage.")
     L += ["NOTE: " + x for x in rep["info"]]
     L.append(f"Planner: {rep['planner']}")
+    L.append(f"Workflow: {WORKFLOW_VERSION}")
     return "\n".join(L)
