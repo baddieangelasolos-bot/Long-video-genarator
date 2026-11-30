@@ -1,5 +1,7 @@
 # Workflow rule changes (v2) - paste over the matching parts of the project blueprint
 
+> **Outdated copy, kept for history.** The current version is [docs/WORKFLOW_RULES_v2.md](docs/WORKFLOW_RULES_v2.md). "v2" here is an old rules version of the old render path (`MASTER_RENDER=0`), not workflow v2 (detailed labelling, see [README.md](README.md)).
+
 ## CHANGED: wide shots are now allowed (a few)
 Old rule removed: "reject extreme wide-angle tactical shots where the player is tiny".
 New rule: wide tactical shots MAY be used, at most ~15-25% of body beats (reference ~25%).

@@ -1,18 +1,19 @@
-# Setup guide: autonomous highlight pipeline (v3)
+# Setup guide: Long Video Generator (master path, workflow v2)
 
-v3 was tested locally on synthetic media with a mock Gemini only. Nothing here has run on real GitHub Actions, real Gemini, Apps Script or email yet. Expect the first run to need small fixes; the Mechanic will tell you what.
+Updated 30 Nov 2026. The workflow has run for real on GitHub Actions with real Gemini, Apps Script, Drive and mail
+(the 27 Nov 2026 run made a video and exported it to Drive). Status and open items: `STATUS.md`.
 
 ## 0. Security first (5 min)
 1. Revoke every GitHub token and Gemini key ever pasted in chat (GitHub > Settings > Developer settings > Tokens; Google AI Studio > API keys). Create a NEW Gemini key.
-2. Keep the repo PRIVATE (it holds copyrighted match footage while a run is active; the pipeline purges old releases at the start of each run).
+2. The repo can stay public: footage, the video and the logs never go into the repo. In a public repo the workflow also skips the artifact uploads and the fallback release (both only run in a private repo); the video goes to Drive and the logs go by mail.
+3. `security-guard` scans every push (and weekly) for keys, tokens, webhook URLs, e-mail addresses and Drive ids, in the files and the git history. On a finding you get a red check and an alert mail with a DONE button that opens `security-remediate` (owner only).
 
-## 1. Put the repo on GitHub
-Repo: baddieangelasolos-bot/Long-video-genarator (private).
-- Easiest: unzip autonomous_repo_final.zip on a computer, open the repo on github.com > Add file > Upload files, drag EVERYTHING including the hidden `.github` folder (if the folder does not upload, use GitHub Desktop or `git push`).
-- Required result: `.github/workflows/ingest_drive.yml`, `autonomy/`, `pipeline/`, `known_good/`, `requirements.txt` on the default branch (main).
-- This replaces the old relay workflow (same name and inputs, so trigger_ingest.py still works).
+## 1. The repo on GitHub
+Repo: baddieangelasolos-bot/Long-video-genarator, default branch `main`.
+- Required: `.github/workflows/ingest_drive.yml`, `autonomy/`, `pipeline/`, `scripts/`, `config/master_rendering_template.json`, `known_good/`, `requirements.txt`.
+- Workflow v1 is kept on branch `v1-stable`; `main` holds workflow v2 (testing). See README.
 
-## 2. Apps Script (alerts + Drive export)
+## 2. Apps Script (status mails + Drive export)
 1. script.google.com > New project > delete the sample > paste docs/Code_v2_upload.gs > Save.
 2. Run `initialSetup` (grant permission: Advanced > Go to project). Copy WEBHOOK_TOKEN from View > Execution log.
 3. Optional: pin the export folder: run `setOutputsFolder('<YOUR_DRIVE_FOLDER_ID>')` (edit the id in the call, run once). `showOutputsFolder` confirms.
@@ -23,50 +24,60 @@ Repo: baddieangelasolos-bot/Long-video-genarator (private).
 Repo > Settings > Secrets and variables > Actions > New repository secret:
 | Name | Value |
 |---|---|
-| GEMINI_API_KEY | new AI Studio key |
+| GEMINI_API_KEY | new AI Studio key (required: labelling and the brain) |
 | APPS_SCRIPT_URL | the /exec URL |
 | WEBHOOK_TOKEN | token from step 2 |
-| MAIL_USER, MAIL_APP_PASSWORD, MAIL_TO | optional SMTP fallback (Gmail app password: Google Account > Security > 2-Step Verification > App passwords) |
+| MAIL_USER, MAIL_APP_PASSWORD, MAIL_TO | the log mail after every run, and the SMTP fallback for status mails (Gmail app password: Google Account > Security > 2-Step Verification > App passwords). Without them the log step prints "secrets missing" |
+| BUILTIN_FILES_JSON | optional: a fixed file list, used only with USE_BUILTIN_FILES=1 |
 
-Optional Variables / workflow env (Variables tab or the workflow file): USE_AI (0 skips Gemini), MAX_FPS (default 60), FPS_OVERRIDE (24/25/30/50/60), RENDER_PRESET (default slow), RENDER_CRF (default 15), FETCH_MAX_SOURCES (default 12), FINAL_LEN, USE_BUILTIN_FILES, SKIP_FETCH. PLAYER_NAME and CLUB_NAME are legacy: v3 only trusts PLAYER_NAME when a source file name contains that person.
 Settings > Actions > General: allow actions; workflow permissions can stay default (the file requests contents: write).
 
-## 4. Drive (v3: dynamic sources)
+Optional switches (runner environment; the workflow file sets none of them except USE_AI and RENDER_PRESET):
+| Switch | Default | Effect |
+|---|---|---|
+| PLANNER_BUDGET_MIN | 45 | time budget of the whole brain step |
+| GEMINI_API_VERSION | v1beta | Gemini API version of the brain (v5.2) |
+| GEMINI_MAX_TIERS | 16 | models per router role |
+| ALLOW_OFFLINE_PLANNER | unset | 1 = when no brain model can plan, use the offline planner instead of stopping |
+| EMAIL_LOGS_ALWAYS | on | 0 = mail the logs only after failures |
+| FETCH_MAX_SOURCES | 12 | how many source videos are used (the newest) |
+| USE_BUILTIN_FILES, SKIP_FETCH | unset | fixed file list / skip the download (tests) |
+| MASTER_RENDER | 1 | 0 = the old render path (beat grid, style, grade, old renderer) |
+| USE_AI | 1 | 0 = no Gemini in identify and the old path; labelling and the brain still use Gemini |
+| MAX_FPS, FPS_OVERRIDE, RENDER_PRESET, RENDER_CRF, FINAL_LEN | | old render path only. The master path takes 60 fps, CRF 18 and preset slow from the template |
+
+PLAYER_NAME and CLUB_NAME (repository Variables) are legacy: PLAYER_NAME is trusted only when a source file name contains that person.
+
+## 4. Drive (dynamic sources)
 Folder tree (created by Apps Script setup): `resources/source video`, `resources/audio file`, `resources/reference videos` (optional), `outputs`.
-- Every run uses what is IN these folders: all source videos (newest 12 if more, FETCH_MAX_SOURCES), the newest audio file, the newest reference video. Any player, any number of clips. Nothing is hard-coded any more.
+- Every run uses what is IN these folders: all source videos (newest 12 if more, FETCH_MAX_SOURCES), the newest audio file, the newest reference video. Any player, any number of clips. Nothing is hard-coded.
 - Run `shareResourceFolders` ONCE in the Apps Script editor (makes ONLY the three resource folders view-by-link so the runner can download; outputs is never shared). Then `testListSources` and read the log: your files must be listed.
-- Old fixed files: USE_BUILTIN_FILES=1 (on purpose only). Explicit list: RELAY_FILES_JSON (must be empty/unset for Drive discovery).
+- Old fixed files: USE_BUILTIN_FILES=1 (on purpose only). Explicit list: RELAY_FILES_JSON / the `files_json` run input (must be empty for Drive discovery).
 - Player/club title: Gemini reads visible text cues only (never faces); backups: `autonomy/overrides.json` (fields player, club; empty = no override, wins over everything), file names, neutral title HIGHLIGHTS.
+- `ref.mp4` (the reference) is never used as footage.
 
-## 5. First run
-1. Check the workflow: job `timeout-minutes` at least 120 (v3 renderer is slower; expect ~15-25 min for 148 s at 30 fps, 40+ min at 60 fps; faster: RENDER_PRESET=medium, MAX_FPS=30, RENDER_CRF=17). Then Actions tab > ingest-drive > Run workflow (leave defaults). Or tell Claude "Run workflow" (needs a fine-grained token: this repo only, Actions: Read and write, 7 days; set it as env var only).
-2. Expect roughly 15-60 minutes (estimate, not yet measured on the real runner). Watch the step summary. Downloads of big public Drive files can hit Drive quotas; the Mechanic waits and retries.
-3. Result: email from Apps Script, video in the outputs folder, artifacts `final-video` (7 days) and `pipeline-logs` (14 days). If Drive export fails, a release asset is created as fallback.
+## 5. Run
+1. Actions tab > ingest-drive > Run workflow (leave defaults). Only the owner can start it; one run at a time. Job limit: `timeout-minutes: 360`.
+2. Measured: 47.7 minutes on 27 Nov 2026 for about 30 minutes of footage (cutting and labelling about 15 min, brain about 4.5 min, render about 10 min). Downloads of big Drive files can hit Drive quotas; the Mechanic waits and retries.
+3. Result: the video in Drive `outputs` (`<Player>_Highlights.mp4`), status mails from Apps Script, and the log mail.
+4. Useful lines in the run log (build.log): `[fetch] Drive folders: N source video(s)`, `CATALOG {...}` (labelling result), `Brain models` and `produced a valid plan`, `export preflight: PREFLIGHT OK`.
 
-## 6. Reading the email
-- SUCCESS: all good. SUCCESS WITH WARNINGS: read "could NOT fix".
-- HALTED: a protected goal (1920x1080, adaptive fps 24/25/30/50/60 matching the footage, length, minimum clip length, 25% wide shots, letterbox) or an unverifiable tempo; the email says why. Nothing was loosened.
-- Gemini patches are temporary. If one helped, its diff is in the email/artifact; commit it yourself if you approve.
-- Upgrade suggestions arrive as a separate notice; nothing is applied automatically.
+## 6. Reading the mails
+- SUCCESS: all good. SUCCESS WITH WARNINGS: read "could NOT fix" (for example: labelling failed, so scenes were chosen blind).
+- Footage and plan report: footage found per type, the numbered moments (v2: goal_1 with its parts), what each section used, MISSING / SHORT lines.
+- HALTED: Gemini brain unavailable - run again after <time>: no model could make a valid plan; no video was made. The time is labelled EXACT, SAFE or SUGGESTION and shown in Dhaka time, UTC and Pacific.
+- HALTED: needs you: for example NEEDS MORE SOURCE VIDEO (not enough footage for the music length), or a protected goal (1920x1080, the frame rate, the length) was violated. Nothing was loosened.
+- Run logs attached / FAILED - logs attached / BRAIN UNAVAILABLE - logs attached: `pipeline-logs.zip` with build.log, alerts.log, analysis/*.json, timeline.json and the render report; the body starts with the PLANNING BRAIN block.
+- Gemini patches from the Mechanic are temporary. If one helped, its diff is in the mail; commit it yourself if you approve.
+- Suggestions arrive as a separate notice; nothing is applied automatically.
 
-## 6b. Email logs on failure (workflow step, paste by hand)
-At the END of the steps in `.github/workflows/ingest_drive.yml` (the pipeline step must have `id: pipeline`):
-```
-      - name: Email logs on any failure
-        if: always()
-        env:
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          JOB_STATUS: ${{ job.status }}
-          PIPELINE_OUTCOME: ${{ steps.pipeline.outcome }}
-        run: python3 autonomy/email_logs.py
-```
-Check in the run log: `[fetch] Drive folders: N source video(s)`, `[director] title:`, `style:`, `export preflight: PREFLIGHT OK`.
-
-## 7. After the first real run
-Watch the video yourself (only measurements and sheets were ever reviewed). Add approved plans to known_good/ (a plan only replays for the exact same input set). Tell Claude your feedback on v2.
+## 7. After a run
+Watch the video yourself (the checks measure numbers, not taste). Workflow v2 is in testing: say whether to keep v2 or go back to v1.
+Old render path only: approved plans can be added to known_good/ (a plan only replays for the exact same input set).
 
 ## 8. Known limits and risks
-- Free private-repo Actions minutes are limited per month: check your plan. A full run is long on 2 vCPUs.
-- Planner quality with real Gemini vision is untested; DEGRADED plans use a heuristic. For these exact sources the known-good plan reproduces v2.
-- The Drive resumable session URL is used without an Authorization header (documented Drive behaviour) but was only tested against a mock.
-- Delete tokens and revert Drive sharing when finished.
+- Gemini free-tier quotas are per Google project and per model, reset at midnight Pacific time; labelling, identify and the brain share them.
+- The brain reads only text (labels and short descriptions); only the labelling step sees pictures.
+- Public repos have free standard Actions minutes; private repos have a monthly allowance (check your plan). A full run is long on the standard runner.
+- Drive limits downloads of much-downloaded files; re-run later if the fetch fails.
+- Delete tokens when finished.

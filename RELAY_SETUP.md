@@ -1,5 +1,7 @@
 # GitHub private-repo relay: setup (about 10 minutes, no software to install)
 
+> **Historical, not used any more.** This was the first setup: a separate private `video-relay` repo that only copied the files. Everything now runs in this repo's `ingest-drive` workflow, see [README.md](README.md).
+
 ## A. Google Drive (1 min)
 Select the 5 files > Share > General access > **Anyone with the link** > Viewer. (The GitHub runner downloads anonymously.)
 Switch back to Restricted when the relay has finished.

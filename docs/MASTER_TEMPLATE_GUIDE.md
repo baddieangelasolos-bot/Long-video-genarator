@@ -7,7 +7,10 @@
 | `scripts/timeline_core.py` | The sandbox: probes media, computes section budgets, validates, repairs. Shared by planner and renderer. |
 | `scripts/script_planner.py` | Gemini fills the timeline with the whole master template in the prompt. v5: the brain is the whole 17-name chain (see v5). Every answer is repaired + validated. In the workflow (`--strict-brain`) there is no offline fallback: see v4. |
 | `scripts/brain_guard.py` | v4: reads Gemini errors, computes when a model is usable again, builds the BRAIN UNAVAILABLE report. |
-| `scripts/classify_shots.py` | Gemini labels the pipeline's contact-sheet rows with the template's shot types and writes `analysis/shot_catalog.json`. |
+| `scripts/classify_shots.py` | Gemini labels the pipeline's contact-sheet rows with the template's shot types and writes `analysis/shot_catalog.json`. Workflow v2: also view, replay flag and a short description per row. |
+| `scripts/shot_events.py` | Workflow v2: groups the labelled rows into numbered moments (`goal_1` with its live shot, replays, reactions and own celebration; `skill_n`, `chance_n` ...). |
+| `scripts/plan_repair.py` | The content-aware repair steps of `timeline_core.repair()`: a shot that contradicts the catalog is relabelled, moved inside its segment or dropped. |
+| `scripts/label_health.py` | Turns the labelling statistics and the plan report into notices, unsolved problems and suggestions for the mails. |
 | `scripts/comp_rules.py`, `catalog_tools.py`, `dup_scan.py`, `offline_planner.py`, `plan_report.py` | v3: composition rules, balanced prompt sample, repeated-footage scan, no-AI planner, footage and plan report mail. |
 | `scripts/render_video.py` | Validates again, renders 1920x1080 / 60 fps / CRF 18 / slow, optional beat snap, verifies the MP4. |
 
@@ -22,6 +25,8 @@ python scripts/render_video.py  --sources-dir work/src --music work/music.m4a \
 python -m unittest discover -s tests -p test_pipeline.py        # 39 tests, Gemini mocked (needs librosa for the beat-snap test)
 python -m unittest discover -s tests -p test_repair_regression.py   # 5
 python -m unittest discover -s tests -p test_v3_rules.py            # 14
+python -m unittest tests.test_v31_labelling tests.test_email_logs tests.test_brain_rule tests.test_v52_fixes tests.test_v2_detailed_labels   # 16, 5, 36, 4, 11
+PYTHONPATH=autonomy python tests/test_router_video.py              # 6
 ```
 Exit codes (both scripts): `0` ok, `2` setup/input error, `3` needs more source video (planner), `4` no valid plan / render failed.
 
@@ -45,6 +50,8 @@ prepare > fetch > inventory > identify > scan > plan > master_plan > master_rend
 Without labels the planner is **content-blind**: structure and pacing follow the template but scene choice is random.
 `classify_shots.py` writes `[{"source_video_file","start","end","shot_type","quality"}]` (quality 2 or better since v3, contiguous
 same-type rows merged). If Gemini is unreachable the run continues content-blind and the mail says so.
+Workflow v2 adds optional fields per segment: `event` (for example `goal_1`), `role` (live, replay, celebration, reaction),
+`view` (wide, medium, close) and `moment` (a short description). The planner reads a v1 catalog unchanged.
 
 ## Security
 Read-only token, `GEMINI_API_KEY` only in the pipeline step, owner-only job, public repo never uploads the MP4 or raw logs.
