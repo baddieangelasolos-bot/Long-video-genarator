@@ -23,6 +23,7 @@ GOAL_FOLLOW_S = 60.0        # celebration / replay / reaction this long after a 
 MAX_GROUP_SPAN_S = 180.0    # a Gemini group longer than this is not trusted as one moment
 VIEWS = ("wide", "medium", "close")
 ROLES = ("live", "replay", "celebration", "reaction")
+TARGETS = ("yes", "no", "unsure", "none")     # v2 target player: is the row's main player the target player?
 EVENT_RE = re.compile(r"^[a-z_]+_\d+$")
 GOAL_TYPES = ("goal", "penalty_goal")
 
@@ -131,8 +132,11 @@ def role_of(typ: str, info: dict, kind: str) -> str:
 
 
 def assign(rows: list[dict], labels: dict, srcs: list[str], ask: Callable[..., Any] | None,
-           skill_types: set[str], stats: dict | None = None) -> dict[str, tuple[str, str]]:
-    """{row_id: (event, role)} for every labelled row in `labels`. Never raises; Gemini failures fall back to the rules."""
+           skill_types: set[str], stats: dict | None = None,
+           targets: dict | None = None) -> dict[str, tuple[str, str]]:
+    """{row_id: (event, role)} for every labelled row in `labels`. Never raises; Gemini failures fall back to the rules.
+    `targets` (optional dict) is filled with each row's target answer after the moment rule: inside one moment an
+    "unsure" row becomes "yes" when another row of it is "yes" and none is "no", and "no" in the opposite case."""
     stats = stats if stats is not None else {}
     how = {"gemini": 0, "rules": 0}
     counters: dict[str, int] = {}
@@ -160,10 +164,18 @@ def assign(rows: list[dict], labels: dict, srcs: list[str], ask: Callable[..., A
         for g in sorted(groups, key=lambda g: min(start[i] for i in g)):
             types = [labels[i][0] for i in g]
             kind = kind_of(types, skill_types)
+            own = [labels[i][2].get("target") for i in g]
+            yes, no = "yes" in own, "no" in own
+            if targets is not None and no and not yes:
+                kind = "other_" + kind               # another player's moment: goal_1 stays the target player's first goal
             counters[kind] = counters.get(kind, 0) + 1
             name = f"{kind}_{counters[kind]}"
-            for i in g:
-                out[i] = (name, role_of(labels[i][0], labels[i][2], kind))
+            for i, t in zip(g, own):
+                out[i] = (name, role_of(labels[i][0], labels[i][2], kind.removeprefix("other_")))
+                if targets is not None:
+                    if t in (None, "unsure") and yes != no:
+                        t = "yes" if yes else "no"
+                    targets[i] = t
     stats["event_grouping"] = how
     stats["events"] = dict(sorted(counters.items()))
     return out
@@ -209,3 +221,52 @@ def counts(catalog: list[dict]) -> dict[str, int]:
         if g.get("event"):
             kinds.setdefault(g["event"].rsplit("_", 1)[0], set()).add(g["event"])
     return {k: len(v) for k, v in sorted(kinds.items(), key=lambda kv: -len(kv[1]))}
+
+
+# --------------------------------------------------------------------------- #
+# Target player only (v2, 1 Dec 2026)
+# --------------------------------------------------------------------------- #
+CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait", "player_exit_bus_or_tunnel",
+                 "tunnel_entry", "unclassified"}      # used only when the target player is confirmed
+
+
+def target_filter(catalog: list[dict], template: dict, budgets: dict) -> tuple[list[dict], dict | None]:
+    """Remove footage of other players before the brain sees the catalog (a removed window cannot be planned: E-CATALOG).
+    - target "no" (another player): always removed.
+    - CONFIRM_TYPES: only "yes" (or "none" = no single player in focus) is kept.
+    - skill types and near misses: only "yes" too, when the confirmed skill footage is at least 1.5 x what the main part
+      needs (strict); otherwise "unsure" stays usable as well (relaxed) and the report says so.
+    A catalog without target answers (no target player known) is returned unchanged with report None."""
+    if not any("target" in g for g in catalog):
+        return catalog, None
+    cons = template["constraints"]
+    skills = set(cons.get("skill_types", [])) | {"near_miss_shot"}
+
+    def secs(rows: list[dict]) -> float:
+        return round(sum(g["end"] - g["start"] for g in rows), 1)
+    keep = [g for g in catalog if g.get("target") != "no"]
+    need = round(cons.get("skill_share_min_of_main", 0.5) * budgets.get("main", 0.0) * 1.5, 1)
+    sure_skill = secs([g for g in keep if g["shot_type"] in skills and g.get("target") == "yes"])
+    strict = sure_skill >= need
+    out, gone = [], []
+    for g in keep:
+        unsure = g.get("target") not in ("yes", "none")
+        if unsure and (g["shot_type"] in CONFIRM_TYPES or (g["shot_type"] in skills and strict)):
+            gone.append(g)
+        else:
+            out.append(g)
+    return out, {"other_players_s": secs([g for g in catalog if g.get("target") == "no"]), "unsure_removed_s": secs(gone),
+                 "confirmed_s": secs([g for g in out if g.get("target") == "yes"]),
+                 "unsure_kept_s": secs([g for g in out if g["shot_type"] in skills and g.get("target") not in ("yes", "none")]),
+                 "skills": "strict" if strict else "relaxed", "confirmed_skill_s": sure_skill, "skill_need_s": need}
+
+
+def target_text(rep: dict | None) -> str:
+    if not rep:
+        return ""
+    t = (f"TARGET PLAYER ONLY: removed {rep['other_players_s']:.0f}s of other players and {rep['unsure_removed_s']:.0f}s not "
+         f"confirmed; usable: {rep['confirmed_s']:.0f}s confirmed")
+    if rep["skills"] == "relaxed":
+        t += (f", {rep['unsure_kept_s']:.0f}s unconfirmed skill footage kept because only {rep['confirmed_skill_s']:.0f}s of "
+              f"confirmed skill footage was found ({rep['skill_need_s']:.0f}s wanted)")
+    return t + "."

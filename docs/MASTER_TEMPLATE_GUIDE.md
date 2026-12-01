@@ -106,7 +106,7 @@ Read-only token, `GEMINI_API_KEY` only in the pipeline step, owner-only job, pub
 | Version | State | Where |
 |---|---|---|
 | v1 | the workflow up to and including v5.2 (commit `d11a254`) | branch `v1-stable` (kept unchanged) |
-| v2 | **testing**: detailed labelling (below) | `main` |
+| v2 | **testing**: detailed labelling (29 Nov) and target player only (1 Dec), below | `main` |
 If the owner keeps v2 it becomes the permanent state. If not, `main` is set back to the files of `v1-stable` in one commit (undo).
 
 ## v2 (testing, owner 29 Nov 2026): detailed labelling
@@ -119,3 +119,14 @@ If the owner keeps v2 it becomes the permanent state. If not, `main` is set back
 - **Report mail**: MOMENTS FOUND (counts and every goal with its parts), GOALS/CHANCES USED, and the line `Workflow: v2 (testing) ...`.
 - **Quota**: labelling answers are longer (more tokens, same number of requests); grouping adds one small text call per source video (4 in the 27 Nov run).
 - Test: `python -m unittest tests.test_v2_detailed_labels` (11). `tests/test_pipeline.py` now expects one grouping call after the labelling call.
+
+## v2 (testing, owner 1 Dec 2026): only the target player's clips
+- **Why**: the owner's latest video showed goals, skills and clips of other players. In v1 and the first v2 the labels never said whose clip it was, and every labelled window was usable.
+- **Identify** (`autonomy/ai_director.py`): besides the name and club, Gemini reads the named player's shirt number, the name on his shirt and his team's kit colours per source video (text and kit cues only, never a face). `identity.json` gets a `target` profile (player, numbers, shirt names, kit per source). Only sources where the named player is this player add cues. `autonomy/overrides.json` may add `number` and `shirt_name`.
+- **Labelling** (`classify_shots.py`, same number of calls): with a known target every row also answers `target`: `yes` (his shirt name or number, a caption, or the same player in the same continuous shot as such a cue), `no` (clearly another player: other name or number, other team's kit, someone else's goal or skill), `unsure`, or `none` (no single player in focus: crowd, stadium, bus). Never from a face. `classify_shots.py --identity` (default: `identity.json` next to `--out`).
+- **Moments** (`shot_events.assign`): inside one moment an `unsure` row becomes `yes` when another row is `yes` and none is `no` (a wide goal confirmed by its close-up replay), and `no` in the opposite case (the celebration and replays of a team-mate's goal). Another player's moment is named `other_goal_n`, `other_skill_n` ..., so `goal_1` is always the target player's first goal.
+- **Planner** (`shot_events.target_filter`, called in `script_planner.main` before the brain): windows of other players are removed; goals, penalty goals, celebrations, faces, portraits, player exits, tunnel entries and unclassified windows need `yes` (or `none`); skill types and near misses need `yes` too when the confirmed skill footage is at least 1.5 x what the main part needs (strict), otherwise `unsure` skill windows stay usable (relaxed) and the report says so. The brain gets a TARGET PLAYER ONLY line and a `target` column in the catalog.
+- **Validator** (`timeline_core.validate`): in target mode an `unclassified` shot must also sit inside a catalog segment (E-CATALOG); before, `unclassified` windows were not checked against the catalog. So a removed window cannot come back.
+- **Report mail**: a TARGET PLAYER ONLY line (seconds removed as other players, seconds removed as unconfirmed, confirmed seconds, strict or relaxed), or "TARGET PLAYER: unknown" when identify read no name (then nothing is filtered). The CATALOG log line has `target` seconds per answer.
+- **Limit**: a clip with no visible shirt name, number or caption stays `unsure`; goals and celebrations need a confirmation, so goals with no readable cue are not used.
+- Test: `python -m unittest tests.test_target_player` (13).

@@ -13,7 +13,7 @@ mails. No video, footage or log is ever stored in this repository.
 | Version | State | Where |
 |---|---|---|
 | v1 | everything up to 28 Nov 2026 (commit `d11a254`) | branch `v1-stable`, kept unchanged |
-| **v2** | **testing** since 29 Nov 2026: detailed labelling, numbered moments (`goal_1` with its replays and its own celebration) | `main` |
+| **v2** | **testing** since 29 Nov 2026: detailed labelling, numbered moments (`goal_1` with its replays and its own celebration); since 1 Dec only the target player's clips | `main` |
 
 If v2 is kept it becomes the permanent state; otherwise `main` is set back to the files of `v1-stable` in one commit.
 Details: [docs/MASTER_TEMPLATE_GUIDE.md](docs/MASTER_TEMPLATE_GUIDE.md), sections "Workflow versions" and "v2".
@@ -37,10 +37,10 @@ The video always uses the files that are in the Drive folders at the moment the 
 | prepare | work folders on the runner |
 | fetch | downloads the clips, the music and the optional reference from Drive |
 | inventory | reads length, size and frame rate of every file |
-| identify | Gemini reads visible text cues (never faces) for the player and club name; file names and `autonomy/overrides.json` are the backups |
+| identify | Gemini reads visible text cues (never faces) for the player and club name, and the player's shirt number, shirt name and kit colours; file names and `autonomy/overrides.json` are the backups |
 | scan | full scan of every clip; repeated footage (inside or across files) is found and excluded |
-| plan | cuts the clips into windows and contact sheets; **labelling**: Gemini tags every window (shot type, quality; v2 also view, replay, a short description) and groups the windows into numbered moments |
-| master_plan | **the brain**: Gemini writes the edit plan (`timeline.json`) with the whole master template in the prompt; code repairs and validates it. If no model can make a valid plan, the run stops and no video is made |
+| plan | cuts the clips into windows and contact sheets; **labelling**: Gemini tags every window (shot type, quality; v2 also view, replay, a short description, and whether its main player is the target player) and groups the windows into numbered moments |
+| master_plan | other players' footage is removed first; then **the brain**: Gemini writes the edit plan (`timeline.json`) with the whole master template in the prompt; code repairs and validates it. If no model can make a valid plan, the run stops and no video is made |
 | master_render | FFmpeg renders every clip, joins them without re-encoding, adds the music with a -1 dB limiter and a fade |
 | qa | frame count, cut checks, audio level, contact sheets |
 | verify_output | size, frame rate and length must match the plan |
@@ -121,5 +121,7 @@ python -m unittest tests.test_pipeline   # renders real test videos; the beat-sn
 
 - The brain only reads text: the labels and short descriptions. Only the labelling step looks at pictures.
 - Moments are grouped inside one source video; the same goal in two different files gets two numbers.
+- The target player is recognised only by shirt name, number, captions and kit, never by face. A clip without such a cue is
+  "unsure": goals and celebrations then need a confirmation from another shot of the same moment, or they are not used.
 - Gemini free-tier quotas limit how many videos a day are possible.
 - The old render path (`MASTER_RENDER=0`) still exists but is not used by default.

@@ -10,6 +10,9 @@ Output: JSON list [{source_video_file, start, end, shot_type, quality, event, ro
 Workflow v2 (testing, owner 29 Nov 2026): detailed labelling. Every row also gets a view (wide / medium / close), a replay
 flag and a short description of what happens; shot_events.py then groups the rows into numbered moments (goal_1 with its
 live shot, replays and own celebration; skill_4; chance_2 ...). Replays without graphics are no longer rejected.
+Target player (v2, 1 Dec 2026): when identify found the player (analysis/identity.json), every row also says whether its
+main player is that player (yes / no / unsure / none), judged from shirt name, number, captions and kit, never from a face.
+script_planner.py then removes other players' footage (shot_events.target_filter).
 
 Gemini only LABELS. Every answer is validated here: unknown ids are ignored, unknown types become
 "unclassified", quality is clamped to 1-5, and rows Gemini did not answer stay unlabelled (they are dropped,
@@ -70,8 +73,30 @@ def taxonomy(template: dict) -> list[str]:
     return [t for t in enum if t != "unclassified"]
 
 
-def build_prompt(ids: list[str], types: list[str]) -> str:
+def target_lines(target: dict | None, src: str | None) -> str:
+    """The TARGET PLAYER block of the labelling prompt (empty when no target player is known)."""
+    if not target or not target.get("player"):
+        return ""
+    cues = []
+    if target.get("shirt_names"):
+        cues.append("shirt name " + " or ".join(target["shirt_names"]))
+    if target.get("numbers"):
+        cues.append("shirt number " + " or ".join(target["numbers"]))
+    kit = (target.get("kits") or {}).get(src or "")
+    return (
+        "TARGET PLAYER: " + target["player"] + (" (" + ", ".join(cues) + ")" if cues else "")
+        + (f"; his team's kit in this video: {kit}" if kit else "") + ".\n"
+        "- target: \"yes\" if the row's main player is the target player, shown by a visible cue: his shirt name or number, "
+        "a caption naming him, or he is the same player in the same continuous shot as a frame where such a cue is visible; "
+        "\"no\" if the main player is clearly someone else (another shirt name or number, or the other team's kit) or the goal, "
+        "chance or skill is clearly another player's; \"unsure\" if a player is in focus but no cue shows who it is; \"none\" "
+        "if no single player is in focus (crowd, stadium, bus from outside, empty pitch). Never decide from a face.\n"
+    )
+
+
+def build_prompt(ids: list[str], types: list[str], target: dict | None = None, src: str | None = None) -> str:
     lines = "\n".join(f"- {t}: {GUIDE.get(t, t.replace('_', ' '))}" for t in types)
+    tl = target_lines(target, src)
     return (
         "You label football (soccer) highlight footage. The image is a contact sheet. Each ROW is one clip window: "
         "the left column shows the row id (yellow), its time range, duration and a motion number; the four pictures "
@@ -91,8 +116,10 @@ def build_prompt(ids: list[str], types: list[str]) -> str:
         "- same_moment: true if the row shows the SAME moment as the row directly above it (the same goal from another angle, "
         "its replay, its celebration, the same dribble continuing), false if a new moment starts. false for the top row.\n"
         "- moment: what happens, at most 12 words, no names (example: \"left-foot curler into the top corner, keeper dives\").\n"
+        + tl +
         "Return JSON only, exactly: {\"rows\":[{\"id\":\"<row id>\",\"shot_type\":\"<type>\",\"quality\":<1-5>,"
-        "\"view\":\"wide|medium|close\",\"replay\":false,\"same_moment\":false,\"moment\":\"<text>\"}]} "
+        "\"view\":\"wide|medium|close\",\"replay\":false,\"same_moment\":false,\"moment\":\"<text>\""
+        + (",\"target\":\"yes|no|unsure|none\"" if tl else "") + "}]} "
         "with exactly these ids, once each: " + json.dumps(ids)
     )
 
@@ -123,6 +150,9 @@ def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str,
             view = str(it.get("view", "")).strip().lower()
             info = {"view": view if view in se.VIEWS else None, "replay": _flag(it.get("replay")),
                     "same_prev": _flag(it.get("same_moment")) and rid != ids[0], "moment": se.clean_text(it.get("moment"))}
+            tg = str(it.get("target", "")).strip().lower()
+            if tg in se.TARGETS:
+                info["target"] = tg
             out[rid] = (typ, q, info)
         except (KeyError, TypeError, ValueError):
             continue
@@ -130,9 +160,10 @@ def parse_answer(text: str | None, ids: list[str], types: set[str]) -> dict[str,
 
 
 def classify_sheet(ask: Callable[..., Any], sheet: Path, ids: list[str], types: list[str],
-                   why: list[str] | None = None) -> dict[str, tuple[str, int, dict]]:
+                   why: list[str] | None = None, target: dict | None = None,
+                   src: str | None = None) -> dict[str, tuple[str, int, dict]]:
     """Ask for one sheet (2 attempts). `why` collects a short reason for every failed attempt."""
-    prompt = build_prompt(ids, types)
+    prompt = build_prompt(ids, types, target, src)
     for attempt in (1, 2):
         try:
             text, model = ask("vision", prompt, images=[str(sheet)], json_mode=True, timeout=120)
@@ -155,11 +186,13 @@ def usable(labels: dict, min_quality: int) -> dict:
 
 
 def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
-               events: dict[str, tuple[str, str]] | None = None) -> list[dict]:
-    """Rows -> catalog segments. Contiguous rows of one camera shot with the same type, event and role are merged
-    (quality = minimum). v2: each segment carries event, role, view and moment when known."""
+               events: dict[str, tuple[str, str]] | None = None, targets: dict[str, str | None] | None = None) -> list[dict]:
+    """Rows -> catalog segments. Contiguous rows of one camera shot with the same type, event, role and target answer are
+    merged (quality = minimum). v2: each segment carries event, role, view, moment and target when known. Rows of other
+    players (target "no") stay in the catalog file, marked; the planner removes them (shot_events.target_filter)."""
     segs: list[dict] = []
     events = events or {}
+    targets = targets or {}
     for r in sorted(rows, key=lambda r: (r["src"], r["s"])):
         lab = labels.get(r["id"])
         if not lab or lab[0] == "reject" or lab[1] < min_quality:
@@ -167,10 +200,11 @@ def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
         typ, q = lab[0], lab[1]
         info = lab[2] if len(lab) > 2 else {}
         ev, role = events.get(r["id"], (None, None))
+        tg = targets.get(r["id"])
         last = segs[-1] if segs else None
         if (last and last["source_video_file"] == f"{r['src']}.mp4" and last["shot_type"] == typ
                 and last["_shot"] == r["shot_start"] and abs(r["s"] - last["end"]) <= 0.06
-                and last.get("event") == ev and last.get("role") == role):
+                and last.get("event") == ev and last.get("role") == role and last.get("target") == tg):
             last["end"] = round(r["e"], 3)
             last["quality"] = min(last["quality"], q)
             if not last.get("view") and info.get("view"):
@@ -180,7 +214,7 @@ def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
         else:
             seg = {"source_video_file": f"{r['src']}.mp4", "start": round(r["s"], 3), "end": round(r["e"], 3),
                    "shot_type": typ, "quality": q, "_shot": r["shot_start"]}
-            for k, v in (("event", ev), ("role", role), ("view", info.get("view")), ("moment", info.get("moment"))):
+            for k, v in (("event", ev), ("role", role), ("view", info.get("view")), ("moment", info.get("moment")), ("target", tg)):
                 if v:
                     seg[k] = v
             segs.append(seg)
@@ -192,7 +226,7 @@ def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
 def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any],
         min_quality: int = 3, workers: int = 3, retry_rounds: int = 0,
         sleep: Callable[[float], Any] | None = None,
-        wait_hint: Callable[[], float | None] | None = None) -> tuple[list[dict], dict]:
+        wait_hint: Callable[[], float | None] | None = None, target: dict | None = None) -> tuple[list[dict], dict]:
     """Label every sheet. Sheets that got (almost) no answer are asked again after a wait, up to `retry_rounds`
     times, so a short Gemini quota or busy spell does not leave the whole catalog empty."""
     types = taxonomy(template)
@@ -208,7 +242,7 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
             sheet = shots_dir / f"{src}_sheet_{k // PER_SHEET:02d}.jpg"
             chunk = rows[k:k + PER_SHEET]
             if sheet.exists():
-                jobs.append((sheet, [r["id"] for r in chunk]))
+                jobs.append((sheet, [r["id"] for r in chunk], src))
             else:
                 log.warning("missing sheet %s", sheet.name)
     labels: dict[str, tuple[str, int]] = {}
@@ -220,7 +254,7 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
 
     def label_jobs(todo: list, nworkers: int) -> None:
         with ThreadPoolExecutor(max_workers=max(1, nworkers)) as ex:
-            for j, res in zip(todo, ex.map(lambda j: classify_sheet(ask, j[0], j[1], types, why), todo)):
+            for j, res in zip(todo, ex.map(lambda j: classify_sheet(ask, j[0], j[1], types, why, target, j[2]), todo)):
                 if len(res) > got_by_sheet.get(j[0], 0):
                     got_by_sheet[j[0]] = len(res)
                     labels.update(res)
@@ -239,9 +273,16 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
         label_jobs(pending, min(2, workers))
         pending = [j for j in jobs if weak(j)]
     ev_stats: dict = {}
+    tmap: dict | None = {} if target and target.get("player") else None
     events = se.assign(all_rows, usable(labels, min_quality), srcs, ask,
-                       set(template["constraints"].get("skill_types", [])), ev_stats)
-    segs = merge_rows(all_rows, labels, min_quality, events)
+                       set(template["constraints"].get("skill_types", [])), ev_stats, tmap)
+    segs = merge_rows(all_rows, labels, min_quality, events, tmap)
+    if tmap is not None:
+        tsec: dict[str, float] = {}
+        for g in segs:
+            k = g.get("target") or "no_answer"
+            tsec[k] = round(tsec.get(k, 0.0) + g["end"] - g["start"], 1)
+        ev_stats["target"] = {"player": target["player"], "seconds": dict(sorted(tsec.items()))}
     seconds: dict[str, float] = {}
     for s in segs:
         seconds[s["shot_type"]] = round(seconds.get(s["shot_type"], 0.0) + s["end"] - s["start"], 1)
@@ -253,6 +294,15 @@ def run(shots_dir: Path, srcs: list[str], template: dict, ask: Callable[..., Any
              "seconds_by_type": dict(sorted(seconds.items())),
              "sheets_unanswered": len(pending), "retry_rounds": rounds_used, "fail_reasons": dict(Counter(why)), **ev_stats}
     return segs, stats
+
+
+def load_target(path: str | None) -> dict | None:
+    """The target player from identify (analysis/identity.json "target"), or None when unknown or unreadable."""
+    try:
+        t = json.loads(Path(path).read_text(encoding="utf-8")).get("target") if path else None
+    except (OSError, ValueError, AttributeError):
+        return None
+    return t if isinstance(t, dict) and t.get("player") else None
 
 
 def _router_module() -> Any:
@@ -286,6 +336,7 @@ def main(argv: list[str] | None = None, ask: Callable[..., Any] | None = None,
     ap.add_argument("--min-quality", type=int, default=2)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--retry-rounds", type=int, default=5, help="waits and asks again for unanswered sheets (router only)")
+    ap.add_argument("--identity", default=None, help="identify result with the target player (default: identity.json next to --out)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stderr)
     try:
@@ -297,13 +348,16 @@ def main(argv: list[str] | None = None, ask: Callable[..., Any] | None = None,
     if ask is None:
         G = _router_module()
         ask = G.ask if G else None
+    target = load_target(args.identity or str(Path(args.out).with_name("identity.json")))
+    log.info("Target player: %s", f"{target['player']} (numbers {target.get('numbers') or '-'}, shirt names "
+             f"{target.get('shirt_names') or '-'})" if target else "unknown, rows are not checked for the player")
     rounds = args.retry_rounds if (G is not None or sleep is not None) else 0      # an injected asker (tests) never waits unless it brings its own sleep
     if ask is None:
         segs, stats = [], {"rows": 0, "labelled": 0, "sheets": 0, "segments": 0, "seconds_by_type": {}}
         log.warning("No AI available: writing an EMPTY catalog (planner will be content-blind)")
     else:
         segs, stats = run(Path(args.shots_dir), args.sources, tpl, ask, args.min_quality, args.workers,   # CLI default is 2 (phone-quality intro scenes count)
-                          retry_rounds=rounds, sleep=sleep, wait_hint=getattr(G, "wait_hint", None))
+                          retry_rounds=rounds, sleep=sleep, wait_hint=getattr(G, "wait_hint", None), target=target)
         if G is not None and getattr(G, "EVENTS", None):
             stats["ai_events"] = event_summary(list(G.EVENTS))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

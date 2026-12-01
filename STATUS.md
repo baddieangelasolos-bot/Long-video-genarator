@@ -16,8 +16,10 @@ Earlier test runs halted or failed; their fixes are the v4 and v5 sections of do
 - v5.1 (28 Nov): `gemini-4-hydrogen` first in the brain chain and in every router role.
 - v5.2 (28 Nov): brain on the v1beta API, limiter keeps its -1 dB ceiling, QA flags only real full-scale audio.
 - Workflow v2 (29 Nov): detailed labelling and numbered moments (goal_1 with its replays and own celebration).
+- Workflow v2 (1 Dec): only the target player's clips: identify reads his shirt number, name and kit; labelling answers per window whether he is the main player; other players' footage is removed before the brain plans.
 
 ## Known and open
+- The owner's latest video (before 1 Dec) showed goals, skills and clips of other players: fixed by the 1 Dec change, not yet checked on a real run.
 - Labelling, identify and the brain share the Gemini free-tier quota of one Google project; with Hydrogen first everywhere, labelling may use quota the brain needs (estimate, not measured).
 - The brain reads only text; moments are grouped per source video only.
 - `tests/test_pipeline.py` has one test that needs librosa (not installed); the workflow renders with `--no-beats`.

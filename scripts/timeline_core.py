@@ -330,8 +330,14 @@ def validate(plan: dict, ctx: dict) -> tuple[list[str], list[str]]:
     # ---- catalog containment (content sandbox) ----------------------------
     cidx = _catalog_index(ctx.get("catalog"))
     if cidx:
+        target_only = any("target" in g for g in ctx.get("catalog") or [])   # v2: footage of other players was removed
         for s in shots:
             if s["shot_type"] == "unclassified":
+                a, b = s["trim_start"], s["trim_start"] + s["duration"] * s["speed_multiplier"]
+                if target_only and not any(g["start"] - 0.05 <= a and b <= g["end"] + 0.05
+                                           for g in cidx.get(s["source_video_file"], [])):
+                    errors.append(f"E-CATALOG {s['shot_id']}: unclassified window {a:.1f}-{b:.1f}s of {s['source_video_file']} "
+                                  f"is outside the catalog (target player only)")
                 continue
             segs = [g for g in cidx.get(s["source_video_file"], []) if g["shot_type"] == s["shot_type"]]
             a, b = s["trim_start"], s["trim_start"] + s["duration"] * s["speed_multiplier"]

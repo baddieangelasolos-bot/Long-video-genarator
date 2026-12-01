@@ -103,6 +103,8 @@ def load_catalog(path: str | None, ctx: dict) -> list[dict]:
                 seg["view"] = view
             if r.get("moment"):
                 seg["moment"] = se.clean_text(r["moment"])
+            if r.get("target") in se.TARGETS:
+                seg["target"] = r["target"]
             good.append(seg)
         except (KeyError, ValueError, TypeError):
             dropped += 1
@@ -149,6 +151,12 @@ def build_prompt(ctx: dict, errors: list[str] | None = None, previous: str | Non
                      "and then uses the others before fans or celebration; "
                      "(3) a celebration clip in main comes ONLY directly after a goal or penalty_goal clip (same source, within 25 s after it, "
                      "at most 3 s); (4) build each goal from 2-3 short parts in time order; (5) quality 2 segments only when a section would be short.")
+        tmode = any("target" in g for g in cat)
+        if tmode:                                       # v2 target player only (1 Dec 2026)
+            lines.append("TARGET PLAYER ONLY: the catalog holds only footage of the target player (target yes = confirmed by "
+                         "his shirt name, number or a caption; unsure = not confirmed, use it only when confirmed footage runs "
+                         "out) and scenes with no single player in focus (target none). Footage of other players was removed. "
+                         "Use only catalog windows, also for unclassified shots: a window outside the catalog is rejected.")
         if any(g.get("event") for g in cat):           # v2: detailed labelling
             lines.append("EVENTS (v2 detailed labelling). Catalog rows with the same event id show the SAME moment: goal_1 is the "
                          "first goal, with its live shot, its replays from other camera angles, the reactions and ITS OWN celebration; "
@@ -160,10 +168,11 @@ def build_prompt(ctx: dict, errors: list[str] | None = None, previous: str | Non
                          "of the goal right before it (the same event id); (c) never use two parts of one event with the same "
                          "view, because the same camera shows the same footage (G7); (d) different event ids are different "
                          "moments: never mix parts of two goals, and never show one moment in two places of the video.")
-            lines.append("CATALOG (file|start|end|shot_type|quality|event|role|view|what happens). A shot's whole window must sit "
-                         "inside ONE catalog segment of the same shot_type:")
+            lines.append(f"CATALOG (file|start|end|shot_type|quality|event|role|view|{'target|' if tmode else ''}what happens). "
+                         "A shot's whole window must sit inside ONE catalog segment of the same shot_type:")
             lines += [f"{g['source_video_file']}|{g['start']}|{g['end']}|{g['shot_type']}|{g['quality']}|{g.get('event', '-')}|"
-                      f"{g.get('role', '-')}|{g.get('view', '-')}|{g.get('moment', '')}" for g in top]
+                      f"{g.get('role', '-')}|{g.get('view', '-')}|{(g.get('target', '-') + '|') if tmode else ''}"
+                      f"{g.get('moment', '')}" for g in top]
         else:
             lines.append("CATALOG (file|start|end|shot_type|quality). A shot's whole window must sit inside ONE catalog "
                          "segment of the same shot_type:")
@@ -423,6 +432,9 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
     ctx: dict[str, Any] = {"template": tpl, "sources": sources, "target_s": target, "catalog": []}
     ctx["dups"] = ct.load_dups(args.dups)
     ctx["catalog"] = ct.subtract_ranges(load_catalog(args.catalog, ctx), ctx["dups"])
+    ctx["catalog"], ctx["target_report"] = se.target_filter(ctx["catalog"], tpl, core.section_budgets(target, tpl))
+    if ctx["target_report"]:
+        log.info("%s", se.target_text(ctx["target_report"]))
     if ctx["dups"]:
         log.info("Duplicate footage: %d excluded range(s)", len(ctx["dups"]))
     log.info("Music audible end %.2fs -> target %.1fs | %d sources", audible, target, len(sources))

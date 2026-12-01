@@ -54,6 +54,7 @@ Folder tree (created by Apps Script setup): `resources/source video`, `resources
 - Run `shareResourceFolders` ONCE in the Apps Script editor (makes ONLY the three resource folders view-by-link so the runner can download; outputs is never shared). Then `testListSources` and read the log: your files must be listed.
 - Old fixed files: USE_BUILTIN_FILES=1 (on purpose only). Explicit list: RELAY_FILES_JSON / the `files_json` run input (must be empty for Drive discovery).
 - Player/club title: Gemini reads visible text cues only (never faces); backups: `autonomy/overrides.json` (fields player, club; empty = no override, wins over everything), file names, neutral title HIGHLIGHTS.
+- Target player only (v2): identify also reads his shirt number, shirt name and kit colours. Optional extra cues in `autonomy/overrides.json`: `"number": "7"`, `"shirt_name": "RONALDO"`. If no player name is found, clips are not filtered and the report says so.
 - `ref.mp4` (the reference) is never used as footage.
 
 ## 5. Run
@@ -64,7 +65,7 @@ Folder tree (created by Apps Script setup): `resources/source video`, `resources
 
 ## 6. Reading the mails
 - SUCCESS: all good. SUCCESS WITH WARNINGS: read "could NOT fix" (for example: labelling failed, so scenes were chosen blind).
-- Footage and plan report: footage found per type, the numbered moments (v2: goal_1 with its parts), what each section used, MISSING / SHORT lines.
+- Footage and plan report: footage found per type, the numbered moments (v2: goal_1 with its parts; other players' moments are other_goal_n ...), the TARGET PLAYER ONLY line (what was removed), what each section used, MISSING / SHORT lines.
 - HALTED: Gemini brain unavailable - run again after <time>: no model could make a valid plan; no video was made. The time is labelled EXACT, SAFE or SUGGESTION and shown in Dhaka time, UTC and Pacific.
 - HALTED: needs you: for example NEEDS MORE SOURCE VIDEO (not enough footage for the music length), or a protected goal (1920x1080, the frame rate, the length) was violated. Nothing was loosened.
 - Run logs attached / FAILED - logs attached / BRAIN UNAVAILABLE - logs attached: `pipeline-logs.zip` with build.log, alerts.log, analysis/*.json, timeline.json and the render report; the body starts with the PLANNING BRAIN block.

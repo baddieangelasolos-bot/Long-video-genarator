@@ -25,7 +25,8 @@ def dur_of(p):
 ID_PROMPT='''This is a contact sheet of {n} frames from one sports video (file name: "{fname}").
 Name a person ONLY if a visible text cue says who they are: a name printed on a shirt together with the team, an on-screen caption or graphic, a scoreboard line, or the file name itself.
 NEVER guess a person from a face or body. If there is no such cue write "UNKNOWN". The club or national team may be read from the kit, crest or caption.
-Answer ONLY JSON: {{"player":"FULL NAME or UNKNOWN","evidence":"what text cue you used","confidence":"high|medium|low","club":"club or national team, or UNKNOWN","content":"match|training|interview|mixed"}}'''
+For the named player also give, from visible text and kit only: the number printed with his name on his shirt, the name printed on his shirt, and the colours of his team's kit in this video.
+Answer ONLY JSON: {{"player":"FULL NAME or UNKNOWN","evidence":"what text cue you used","confidence":"high|medium|low","club":"club or national team, or UNKNOWN","content":"match|training|interview|mixed","shirt_number":"number or UNKNOWN","shirt_name":"name on the shirt or UNKNOWN","kit":"shirt and shorts colours or UNKNOWN"}}'''
 def contact_sheet(src,n=12):
     from PIL import Image
     p=f'{SRC}/{src}.mp4'; d=dur_of(p); tw,th=384,216; cols=4; rows=math.ceil(n/cols); im=Image.new('RGB',(cols*tw,rows*th)); tmp=tempfile.mkdtemp()
@@ -58,7 +59,8 @@ def identify():
                 j=json.loads(txt)
                 if isinstance(j,list): j=next((x for x in j if isinstance(x,dict)),{})      # some models wrap the answer in a list
                 pl=clean_name(j.get('player')); cl=clean_name(j.get('club')); w={'high':3,'medium':2,'low':1}.get(str(j.get('confidence','low')).lower(),1)
-                detail.append(dict(src=s,player=pl,club=cl,confidence=j.get('confidence'),evidence=str(j.get('evidence',''))[:120],model=m))
+                detail.append(dict(src=s,player=pl,club=cl,confidence=j.get('confidence'),evidence=str(j.get('evidence',''))[:120],model=m,
+                                   number=clean_number(j.get('shirt_number')),shirt_name=clean_name(j.get('shirt_name')),kit=clean_kit(j.get('kit'))))
                 if pl: votes[pl]=votes.get(pl,0)+w
                 if cl: clubs[cl]=clubs.get(cl,0)+w
             except Exception as e: log(f'identify {s}: {type(e).__name__}')
@@ -73,8 +75,24 @@ def identify():
     if clean_name(ov.get('player')): player,how=clean_name(ov['player']),'overrides.json'
     if clean_name(ov.get('club')): club=clean_name(ov['club'])
     if not player: player,how='HIGHLIGHTS','no name could be read (neutral title)'
-    res=dict(player=player,club=club,how=how,detail=detail)
-    json.dump(res,open(AN+'/identity.json','w'),indent=1); log(f'title: {player} | club: {club or "-"} | from {how}'); return res
+    res=dict(player=player,club=club,how=how,detail=detail,target=target_profile(player,how,detail,ov))
+    json.dump(res,open(AN+'/identity.json','w'),indent=1); log(f'title: {player} | club: {club or "-"} | from {how}')
+    t=res['target']; log('target player: '+(f"{t['player']} | numbers {t['numbers'] or '-'} | shirt names {t['shirt_names'] or '-'} | kits {len(t['kits'])} source(s)" if t else 'unknown, so clips are not filtered by player'))
+    return res
+def clean_number(v):
+    m=re.fullmatch(r'\s*#?\s*(\d{1,2})\s*',str(v or '')); return m.group(1) if m and 0<int(m.group(1))<100 else ''
+def clean_kit(v):
+    v=re.sub(r'\s+',' ',re.sub(r'[^A-Za-z ,/-]','',str(v or ''))).strip()[:60]; return '' if not v or v.upper() in ('UNKNOWN','N/A','NONE') else v.lower()
+def target_profile(player,how,detail,ov):
+    """v2 target player (1 Dec 2026): what the labelling may use to tell the target from other players. Only text and kit cues, never a face.
+    Numbers, shirt names and kits come only from sources where the named player is this player; overrides.json may add number / shirt_name."""
+    if not player or player=='HIGHLIGHTS': return None
+    mine=[d for d in detail if d.get('player')==player]
+    nums=[clean_number(ov.get('number'))]+[d.get('number','') for d in mine]
+    names=[clean_name(ov.get('shirt_name'))]+[d.get('shirt_name','') for d in mine]
+    return dict(player=player,how=how,numbers=[n for n in dict.fromkeys(nums) if n],shirt_names=[n for n in dict.fromkeys(names) if n],
+                kits={d['src']:(d['kit']+(f" ({d['club']})" if d.get('club') else '')) for d in mine if d.get('kit')},
+                clubs={d['src']:d['club'] for d in detail if d.get('club')})
 # ------------------------------------------------------------------ style
 DEFAULT_STYLE=dict(source='default',min_clip_s=3.0,pref_scale=1.0,bars_pct=5.09,transitions=dict(flash_white=1/3,rgb_split=1/3,hard_cut=1/3),punch_all=True,zoom_push=0.05,punch=0.09,sharpen=0.4,slow='some',tint='none',grade_target=None,wide_share_max=0.25,describe='default editing style and rules')
 KNOWN_T=('hard_cut','flash_white','flash_black','rgb_split','zoom_punch','fade_black','invert_flash','blur_pulse')

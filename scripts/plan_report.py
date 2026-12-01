@@ -69,6 +69,8 @@ def build(ctx: dict, timeline: list[dict], planner: str) -> dict:
             ev_used.setdefault(g["event"], []).append(f"{g.get('role', 'live')} {g.get('view', '-')}")
     return {"planner": planner, "target_s": target, "budgets_s": bud, "supply_s": sup,
             "events_found": se.counts(cat), "goal_events": se.describe(cat, limit=8),
+            "target": se.target_text(ctx.get("target_report")) or ("TARGET PLAYER: unknown (identify read no name), so clips "
+                                                                   "were not checked for the player." if cat else ""),
             "events_used": [f"{e}: {', '.join(v)}" for e, v in ev_used.items()],
             "used": {sec: {t: v for t, v in d.items()} for sec, d in used.items()},
             "shortages": short, "info": info, "plan_line": plan_line,
@@ -86,6 +88,8 @@ def text(rep: dict, cat_stats: dict | None = None, dups: dict | None = None) -> 
     if rep.get("events_found"):
         L.append("MOMENTS FOUND: " + ", ".join(f"{k} x{v}" for k, v in rep["events_found"].items()))
         L += ["  " + x for x in rep.get("goal_events", [])]
+    if rep.get("target"):
+        L.append(rep["target"])
     if cat_stats:
         L.append(f"Labelling: {cat_stats.get('labelled', 0)} of {cat_stats.get('rows', 0)} windows labelled; "
                  f"{cat_stats.get('rejected_rows', 0)} rejected as unusable, {cat_stats.get('too_low_quality_rows', 0)} too poor in quality.")
