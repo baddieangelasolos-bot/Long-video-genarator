@@ -16,6 +16,7 @@ import os
 import random
 import sys
 import time
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Callable
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brain_guard as bg  # noqa: E402
 import catalog_tools as ct  # noqa: E402
 import plan_report  # noqa: E402
+import rate_limiter as rl  # noqa: E402
 import shot_events as se  # noqa: E402
 import timeline_core as core  # noqa: E402
 
@@ -296,7 +298,7 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
                      caller: Callable[[Any, str, str, str], str] = call_gemini,
                      sleep: Callable[[float], None] = time.sleep,
                      clock: Callable[[], Any] = bg.utcnow, budget_s: float | None = None,
-                     monotonic: Callable[[], float] = time.monotonic) -> tuple[dict | None, dict]:
+                     monotonic: Callable[[], float] = time.monotonic, limiter: Any = None) -> tuple[dict | None, dict]:
     """
     Walk the given models in order. Per model: ask once; if the answer fails validation, ask once more
     with the error list (max_repairs). Models that failed for busy/quota reasons get up to two more passes
@@ -304,6 +306,8 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
     Returns (plan or None, report). Every failed attempt in report["attempts"] carries http, message, state and, when known,
     the time the model should be usable again (see brain_guard.describe_error).
     budget_s caps the whole step (default BRAIN_BUDGET_S); models not reached in time are reported as not tried.
+    limiter (v3, testing): a rate_limiter.RateLimiter; each call first waits for a free slot (RPM / TPM of that model) and a model
+    whose per-run budget is used up, or that would need a long wait, is skipped for now (attempt result "limited").
     """
     report: dict[str, Any] = {"attempts": [], "model_used": None}
     available = discover_models(client) if client is not None else None
@@ -330,6 +334,24 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
             previous: str | None = None
             for attempt in range(1 + max_repairs):
                 system, prompt = build_prompt(ctx, errors, previous)
+                if limiter is not None:
+                    ok, waited, why = limiter.acquire(model, rl.estimate_tokens(system, prompt),
+                                                      max_wait_s=min(rl.MAX_WAIT_S, max(0.0, deadline - monotonic())))
+                    if waited >= 1.0 and ok:
+                        log.info("Rate limiter: waited %.0f s before asking %s", waited, model)
+                    if not ok:
+                        now = clock()
+                        log.warning("Rate limiter: %s not asked now (%s)", model, why)
+                        if why.startswith("run budget"):      # the daily quota is protected: this model is done for this run
+                            rec = {"model": model, "result": "limited", "message": "rate limiter: " + why, "state": "quota_daily",
+                                   "at": bg.daily_reset(now).isoformat(), "basis": "safe"}
+                        else:                                  # a per-minute wait: a later pass asks again
+                            rec = {"model": model, "result": "limited", "message": "rate limiter: " + why, "state": "quota_minute",
+                                   "retry_after_s": round(waited, 1), "at": (now + timedelta(seconds=waited + 2)).isoformat(), "basis": "exact"}
+                            retry_later.append(model)
+                        report["attempts"].append(rec)
+                        pass_attempts.append(rec)
+                        break  # next model
                 t0 = time.time()
                 try:
                     raw = caller(client, model, system, prompt)
@@ -358,6 +380,8 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
                              model, len(fixed["timeline"]), len(notes), len(warns))
                     report.update(model_used=model, repairs=notes, warnings=warns)
                     report["attempts"].append({"model": model, "result": "ok"})
+                    if limiter is not None:
+                        report["limiter"] = limiter.summary()
                     return fixed, report
                 log.warning("%s answer rejected: %d errors, e.g. %s", model, len(errs), errs[0])
                 report["attempts"].append({"model": model, "result": "invalid", "errors": errs[:5]})
@@ -368,6 +392,8 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
         wait = bg.retry_wait(pass_attempts, pass_no + 1)
         log.info("Waiting %.0f s, then retrying %d busy model(s) (pass %d of 3)", wait, len(todo), pass_no + 1)
         sleep(wait)
+    if limiter is not None:
+        report["limiter"] = limiter.summary()
     return None, report
 
 
@@ -461,7 +487,11 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
             client, key_missing = None, True
         if client is not None:
             log.info("Brain models (primary + %d fallbacks, master template in the prompt): %s", len(BRAIN_MODELS) - 1, ", ".join(BRAIN_MODELS))
-            plan, report = plan_with_gemini(ctx, client, BRAIN_MODELS, max_repairs=args.max_repairs, caller=call_gemini)
+            limiter = rl.RateLimiter.from_config()      # v3 (testing): paces every brain call by the model's RPM / TPM / per-run budget
+            log.info("Rate limiter (v3): " + "; ".join(f"{m} {limiter.limit_for(m)['rpm']} RPM / {limiter.limit_for(m)['rpd']} RPD / "
+                     f"{limiter.limit_for(m)['run_max']} calls per run" for m in BRAIN_MODELS[:4]) + " ... (config/gemini_limits.json)")
+            plan, report = plan_with_gemini(ctx, client, BRAIN_MODELS, max_repairs=args.max_repairs, caller=call_gemini,
+                                            limiter=limiter)
             if plan:
                 planner_name = f"gemini:{report['model_used']}"
     if plan is None and args.strict_brain and not args.no_ai:
@@ -484,7 +514,7 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
         "_planner": {"planner": planner_name, "model_used": report.get("model_used"), "brain_models": list(BRAIN_MODELS),
                      "slot": (BRAIN_MODELS.index(report["model_used"]) + 1) if report.get("model_used") in BRAIN_MODELS else None,
                      "model_chain_report": {k: v for k, v in report.items()
-                                                                        if k in ("attempts", "not_served", "repairs", "warnings")},
+                                                                        if k in ("attempts", "not_served", "repairs", "warnings", "limiter")},
                      "notes": plan.pop("_notes", [])},
         "target_duration_s": target,
         "music_audible_end_s": round(audible, 3),

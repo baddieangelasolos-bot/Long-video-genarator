@@ -376,7 +376,8 @@ class TestV5Router(unittest.TestCase):
                "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemma-4-31b-it",
                "gemma-4-26b-a4b-it", "gemma-3-27b-it", "gemini-3.8-flash-tts", "gemini-decision-1", "gemini-embedding-2"]
         v = self.g.rank(ids, "vision")
-        self.assertEqual(v[:4], ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"])
+        self.assertEqual(v[:4], ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"])   # v3: Hydrogen is not a labelling tier
+        self.assertNotIn("gemini-4-hydrogen", v)
         self.assertIn("gemma-4-31b-it", v)
         for bad in ("gemma-3-27b-it", "gemini-3.8-flash-tts", "gemini-decision-1", "gemini-embedding-2"):
             self.assertNotIn(bad, v)
@@ -384,12 +385,13 @@ class TestV5Router(unittest.TestCase):
         self.assertEqual(v[-len(paid):], paid)                           # paid-only models come after every free one
         self.assertEqual(len(paid), 4)
 
-    def test_hydrogen_is_tier_1_for_every_role(self):
+    def test_hydrogen_is_kept_for_the_brain_and_the_mechanic(self):      # v3 (testing): identify, labelling, grouping never use it
         ids = ["gemini-2.5-pro", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-4-carbon"]
-        for role in ("vision", "json", "reason"):
-            self.assertEqual(self.g.rank(ids, role)[0], "gemini-4-hydrogen", role)
+        for role in ("vision", "json"):
+            self.assertNotIn("gemini-4-hydrogen", self.g.rank(ids, role), role)
+            self.assertEqual(self.g.rank(ids, role)[0], "gemini-3.8-flash", role)
+        self.assertEqual(self.g.rank(ids, "reason")[0], "gemini-4-hydrogen")
         self.assertEqual(self.g.rank(ids, "reason")[1], "gemini-2.5-pro")      # the pro-first rule still applies behind it
-        self.assertEqual(self.g.rank([m for m in ids if "hydrogen" not in m], "vision")[0], "gemini-3.8-flash")   # not served -> next
 
     def test_json_text_reads_json_out_of_plain_answers(self):
         self.assertEqual(json.loads(self.g.json_text('Sure:\n```json\n{"a": 1}\n```')), {"a": 1})

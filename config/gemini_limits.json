@@ -1,0 +1,20 @@
+{
+  "_note": "v3 (testing). Free-tier limits PER GOOGLE PROJECT (not per key), used by scripts/rate_limiter.py to pace the brain. Google does not publish per-model free-tier numbers any more (https://ai.google.dev/gemini-api/docs/rate-limits says: read yours at https://aistudio.google.com/rate-limit), so these are the best figures found on 14 Dec 2026 and the source of each is in 'source'. If AI Studio shows other numbers for your project, edit them here. rpm = requests per minute, tpm = input tokens per minute (null = not enforced), rpd = requests per day (resets at midnight Pacific time), run_max = most calls one workflow run may make to the model (keeps the daily quota for later runs). The limiter uses only 80 percent of rpm and tpm.",
+  "default": {"rpm": 3, "tpm": null, "rpd": 20, "run_max": 3, "source": "unknown model: cautious guess"},
+  "models": {
+    "gemini-4-hydrogen": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "scriptbyai.com, free-tier example quotas, Dec 2026"},
+    "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "freeinference.dev via activepieces.com (5 RPM, 20 RPD), Dec 2026"},
+    "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "freeinference.dev (5 RPM); dev.to measurement 25 Oct 2026 (daily limit 20)"},
+    "gemini-3.5-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "dev.to measurement 25 Oct 2026 (15 RPM); freeinference.dev (500 RPD)"},
+    "gemini-3.1-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "dev.to measurement (15 RPM); daily limit is an estimate"},
+    "gemini-3-flash-preview": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "docs.claude-mem.ai (5 RPM); daily limit is an estimate"},
+    "gemini-2.5-pro": {"rpm": 5, "tpm": 250000, "rpd": 100, "run_max": 4, "source": "Google's older free-tier table (legacy model)"},
+    "gemini-2.5-flash": {"rpm": 5, "tpm": 250000, "rpd": 250, "run_max": 6, "source": "docs.claude-mem.ai (5 RPM); pypi gemini-flux (250 RPD)"},
+    "gemini-2.5-flash-lite": {"rpm": 10, "tpm": 250000, "rpd": 1000, "run_max": 6, "source": "docs.claude-mem.ai (10 RPM); pypi gemini-flux (1000 RPD)"},
+    "gemini-2.0-flash-lite": {"rpm": 15, "tpm": null, "rpd": 200, "run_max": 6, "source": "estimate (legacy model)"},
+    "gemma-4-31b-it": {"rpm": 30, "tpm": null, "rpd": 14400, "run_max": 6, "source": "freeinference.dev via activepieces.com (30 RPM, 14,400 RPD)"},
+    "gemma-4-26b-a4b-it": {"rpm": 30, "tpm": null, "rpd": 14400, "run_max": 6, "source": "estimate: same as gemma-4-31b-it"},
+    "gemini-flash-latest": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "rolling alias of the newest Flash: estimate"},
+    "gemini-flash-lite-latest": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "rolling alias of the newest Flash-Lite: estimate"}
+  }
+}

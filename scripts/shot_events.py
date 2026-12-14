@@ -226,14 +226,16 @@ def counts(catalog: list[dict]) -> dict[str, int]:
 # --------------------------------------------------------------------------- #
 # Target player only (v2, 1 Dec 2026)
 # --------------------------------------------------------------------------- #
-CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait", "player_exit_bus_or_tunnel",
-                 "tunnel_entry", "unclassified"}      # used only when the target player is confirmed
+# v3 (testing, 14 Dec 2026): "player_exit_bus_or_tunnel" and "tunnel_entry" are no longer here. Arrival and tunnel clips rarely show a
+# name or number, so Gemini answers "unsure" for them; they were dropped (52 s of the same footage in one run) while the same
+# clip labelled "bus_arrival" was kept. Like bus_arrival and dressing_room they are now removed only when the answer is "no".
+CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait", "unclassified"}      # used only when the target player is confirmed
 
 
 def target_filter(catalog: list[dict], template: dict, budgets: dict) -> tuple[list[dict], dict | None]:
     """Remove footage of other players before the brain sees the catalog (a removed window cannot be planned: E-CATALOG).
     - target "no" (another player): always removed.
-    - CONFIRM_TYPES: only "yes" (or "none" = no single player in focus) is kept.
+    - CONFIRM_TYPES: only "yes" (or "none" = no single player in focus) is kept (v3: bus, tunnel and dressing-room clips are not in it).
     - skill types and near misses: only "yes" too, when the confirmed skill footage is at least 1.5 x what the main part
       needs (strict); otherwise "unsure" stays usable as well (relaxed) and the report says so.
     A catalog without target answers (no target player known) is returned unchanged with report None."""
