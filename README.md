@@ -10,12 +10,11 @@ mails. No video, footage or log is ever stored in this repository.
 
 ## Current version
 
-| Version | State | Where |
-|---|---|---|
-| v1 | everything up to 28 Nov 2026 (commit `d11a254`) | branch `v1-stable`, kept unchanged |
-| **v2** | **testing** since 29 Nov 2026: detailed labelling, numbered moments (`goal_1` with its replays and its own celebration); since 1 Dec only the target player's clips | `main` |
+**v2 is the permanent version** (owner decision, 14 Dec 2026). It is what `main` holds: detailed labelling, numbered
+moments (`goal_1` with its replays and its own celebration) and only the target player's clips. Earlier versions are
+retired and not maintained; there is no undo path. Every change from now on goes into `main`. The old branch `v1-stable`
+is an unused snapshot.
 
-If v2 is kept it becomes the permanent state; otherwise `main` is set back to the files of `v1-stable` in one commit.
 Details: [docs/MASTER_TEMPLATE_GUIDE.md](docs/MASTER_TEMPLATE_GUIDE.md), sections "Workflow versions" and "v2".
 
 ## Run it

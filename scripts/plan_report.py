@@ -5,7 +5,7 @@ import catalog_tools as ct
 import shot_events as se
 import timeline_core as core
 
-WORKFLOW_VERSION = "v2 (testing): detailed labelling, numbered moments such as goal_1 with its replays and celebration"
+WORKFLOW_VERSION = "v2 (permanent): detailed labelling, numbered moments such as goal_1 with its replays and celebration, target player only"
 
 
 def _fmt(d: dict[str, float]) -> str:

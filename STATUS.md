@@ -1,6 +1,6 @@
-# Status (30 Nov 2026)
+# Status (14 Dec 2026)
 
-**Version**: workflow v2 (testing, detailed labelling) on `main`. Workflow v1 is kept on branch `v1-stable` (commit `d11a254`).
+**Version**: workflow v2 is the permanent version (owner decision, 14 Dec 2026): detailed labelling and target player only, on `main`. Earlier versions are retired.
 Default path: the master path (`MASTER_RENDER=1`), see docs/MASTER_TEMPLATE_GUIDE.md.
 
 ## Verified on a real run (GitHub Actions, real Gemini, Drive, mail)

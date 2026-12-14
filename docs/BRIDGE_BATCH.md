@@ -16,7 +16,7 @@ before and after it (&#95;&#95;TREE&#95;&#95; and so on). The bridge replaces th
 - Single file (2 calls): `lookup_url` = the file's `/contents/` path, `method` = `PUT`, `url` = the same path, and a body
   with the SHA placeholder (&#95;&#95;SHA&#95;&#95;) where the file's current SHA goes.
 - New branch (1 call): `method` = `POST`, `url` = `/repos/OWNER/REPO/git/refs`, `lookup_url` = `/user`,
-  `body` = `{"ref": "refs/heads/NAME", "sha": "<commit sha>"}`. Used for `v1-stable` on 29 Nov 2026.
+  `body` = `{"ref": "refs/heads/NAME", "sha": "<commit sha>"}`.
 - Blob (1 call): `method` = `POST`, `url` = `/repos/OWNER/REPO/git/blobs`, `lookup_url` = `/user`,
   `body` = `{"content": "...", "encoding": "utf-8"}`.
 
@@ -29,5 +29,3 @@ before and after it (&#95;&#95;TREE&#95;&#95; and so on). The bridge replaces th
   compute each blob's SHA locally with `git hash-object FILE`, then send the batch with tree entries
   `{"path", "mode": "100644", "type": "blob", "sha"}` for those files. If a blob is missing or differs, the tree call
   fails and nothing is committed (used for the workflow v2 push, 29 Nov 2026).
-- Undo to workflow v1: one batch commit that sets the code files back to branch `v1-stable`; a file that v2 added is
-  deleted with a tree entry whose `sha` is `null`.

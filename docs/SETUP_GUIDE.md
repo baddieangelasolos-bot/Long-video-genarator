@@ -11,7 +11,7 @@ Updated 30 Nov 2026. The workflow has run for real on GitHub Actions with real G
 ## 1. The repo on GitHub
 Repo: baddieangelasolos-bot/Long-video-genarator, default branch `main`.
 - Required: `.github/workflows/ingest_drive.yml`, `autonomy/`, `pipeline/`, `scripts/`, `config/master_rendering_template.json`, `known_good/`, `requirements.txt`.
-- Workflow v1 is kept on branch `v1-stable`; `main` holds workflow v2 (testing). See README.
+- `main` holds workflow v2, the permanent version (since 14 Dec 2026). See README.
 
 ## 2. Apps Script (status mails + Drive export)
 1. script.google.com > New project > delete the sample > paste docs/Code_v2_upload.gs > Save.
@@ -73,7 +73,7 @@ Folder tree (created by Apps Script setup): `resources/source video`, `resources
 - Suggestions arrive as a separate notice; nothing is applied automatically.
 
 ## 7. After a run
-Watch the video yourself (the checks measure numbers, not taste). Workflow v2 is in testing: say whether to keep v2 or go back to v1.
+Watch the video yourself (the checks measure numbers, not taste).
 Old render path only: approved plans can be added to known_good/ (a plan only replays for the exact same input set).
 
 ## 8. Known limits and risks

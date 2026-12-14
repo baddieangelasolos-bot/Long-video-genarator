@@ -102,25 +102,24 @@ Read-only token, `GEMINI_API_KEY` only in the pipeline step, owner-only job, pub
 - **QA audio rule**: `pipeline/qa.py` flags `audio at full scale (clipping risk)` only when the peak reaches -0.1 dB. The old rule also fired on any sample above -1 dB, which the template's own ceiling plus normal AAC overshoot always produces on loud music.
 - Test: `python -m unittest tests.test_v52_fixes` (4; the audio tests render a short clip with the real FFmpeg and run the real `qa.py`).
 
-## Workflow versions (owner naming, from 29 Nov 2026)
+## Workflow versions (owner naming)
 | Version | State | Where |
 |---|---|---|
-| v1 | the workflow up to and including v5.2 (commit `d11a254`) | branch `v1-stable` (kept unchanged) |
-| v2 | **testing**: detailed labelling (29 Nov) and target player only (1 Dec), below | `main` |
-If the owner keeps v2 it becomes the permanent state. If not, `main` is set back to the files of `v1-stable` in one commit (undo).
+| v2 | **permanent** (owner decision, 14 Dec 2026): detailed labelling (29 Nov) and target player only (1 Dec), below | `main` |
+Earlier versions are retired and not maintained; there is no undo path. Every change goes into `main`.
 
-## v2 (testing, owner 29 Nov 2026): detailed labelling
+## v2 (permanent; added 29 Nov 2026): detailed labelling
 - **Why**: the brain only reads text (the catalog lines); it never sees pictures. In v1 a line said only "goal" or "celebration", so the brain could not tell which close-up, replay or celebration belongs to which goal.
 - **Labelling** (`classify_shots.py`, same number of calls: one per sheet): every row also gets `view` (wide / medium / close), `replay` (true/false), `same_moment` (same moment as the row above) and `moment` (what happens, at most 12 words, no names). Replays without graphics are no longer rejected.
 - **Moments** (`shot_events.py`, one text call per source video, router role `json`): Gemini groups the rows into moments; code checks the answer and names them in source and time order: `goal_1`, `goal_2`, `penalty_1`, `chance_1`, `skill_1`, `play_1` (wide open play), `bus_arrival_1` and so on. A goal's moment holds its live shot, its replays, the reactions and its own celebration. Roles: `live`, `replay`, `celebration`, `reaction`. If Gemini fails, rules do it: same camera shot = same moment; the labeller's `same_moment`; a celebration, reaction or replay up to 60 s after a goal joins that goal.
 - **Catalog**: each segment also carries `event`, `role`, `view`, `moment`. Rows of one camera shot are merged only when type, event and role match.
 - **Brain prompt** (`script_planner.build_prompt`): an EVENTS block lists every goal and chance with its parts, EVENT RULES say how to use them (a goal only from its own parts, live first; a main celebration only of the goal right before it; never two parts of one event from the same view; never mix two goals), and each CATALOG line shows `file|start|end|shot_type|quality|event|role|view|what happens`. A v1 catalog keeps the v1 prompt. The prompt is longer (about 33,000 to at most about 61,000 characters on the 27 Nov footage).
 - **Checks**: `comp_rules` adds `W-EVENT` warnings (a celebration of another goal; one event shown twice from the same view). They are warnings only: v2 rejects exactly the plans v1 rejected. The master template is unchanged.
-- **Report mail**: MOMENTS FOUND (counts and every goal with its parts), GOALS/CHANCES USED, and the line `Workflow: v2 (testing) ...`.
+- **Report mail**: MOMENTS FOUND (counts and every goal with its parts), GOALS/CHANCES USED, and the line `Workflow: v2 (permanent) ...`.
 - **Quota**: labelling answers are longer (more tokens, same number of requests); grouping adds one small text call per source video (4 in the 27 Nov run).
 - Test: `python -m unittest tests.test_v2_detailed_labels` (11). `tests/test_pipeline.py` now expects one grouping call after the labelling call.
 
-## v2 (testing, owner 1 Dec 2026): only the target player's clips
+## v2 (permanent; added 1 Dec 2026): only the target player's clips
 - **Why**: the owner's latest video showed goals, skills and clips of other players. In v1 and the first v2 the labels never said whose clip it was, and every labelled window was usable.
 - **Identify** (`autonomy/ai_director.py`): besides the name and club, Gemini reads the named player's shirt number, the name on his shirt and his team's kit colours per source video (text and kit cues only, never a face). `identity.json` gets a `target` profile (player, numbers, shirt names, kit per source). Only sources where the named player is this player add cues. `autonomy/overrides.json` may add `number` and `shirt_name`.
 - **Labelling** (`classify_shots.py`, same number of calls): with a known target every row also answers `target`: `yes` (his shirt name or number, a caption, or the same player in the same continuous shot as such a cue), `no` (clearly another player: other name or number, other team's kit, someone else's goal or skill), `unsure`, or `none` (no single player in focus: crowd, stadium, bus). Never from a face. `classify_shots.py --identity` (default: `identity.json` next to `--out`).
