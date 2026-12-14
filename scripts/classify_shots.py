@@ -7,7 +7,7 @@ Input  (made by the existing stages): <shots-dir>/<src>_rows.json   rows: {id, s
                                       <shots-dir>/<src>_sheet_<kk>.jpg   8 rows per sheet (rows[kk*8:(kk+1)*8])
 Output: JSON list [{source_video_file, start, end, shot_type, quality, event, role, view, moment}] (contiguous rows of one
         camera shot with the same type, event and role are merged).
-Workflow v2 (testing, owner 29 Nov 2026): detailed labelling. Every row also gets a view (wide / medium / close), a replay
+Workflow v2 (permanent; added 29 Nov 2026): detailed labelling. Every row also gets a view (wide / medium / close), a replay
 flag and a short description of what happens; shot_events.py then groups the rows into numbered moments (goal_1 with its
 live shot, replays and own celebration; skill_4; chance_2 ...). Replays without graphics are no longer rejected.
 Target player (v2, 1 Dec 2026): when identify found the player (analysis/identity.json), every row also says whether its

@@ -1,5 +1,5 @@
 """
-Workflow v2 (testing), 1 Dec 2026: only the target player's clips.
+Workflow v2 (permanent; added 1 Dec 2026): only the target player's clips.
 identify reads the player's shirt number, shirt name and kit (text and kit cues, never a face); labelling answers per window
 whether its main player is the target; moments spread a confirmation; the planner removes other players' footage before the
 brain sees the catalog, and a window outside the catalog cannot be planned, not even as 'unclassified'.

@@ -1,5 +1,5 @@
 """
-Workflow v2 (testing, owner 29 Nov 2026): detailed labelling.
+Workflow v2 (permanent; added 29 Nov 2026): detailed labelling.
 Every labelled window gets a view, a replay flag and a short description, and the windows are grouped into numbered
 moments (goal_1 with its live shot, replays, reactions and own celebration; skill_1; chance_1 ...). The brain sees them.
 Run: python -m unittest tests.test_v2_detailed_labels

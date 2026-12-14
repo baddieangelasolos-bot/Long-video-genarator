@@ -1,5 +1,5 @@
 """
-shot_events.py - workflow v2 (testing): detailed labelling.
+shot_events.py - workflow v2 (permanent): detailed labelling.
 Groups the labelled clip windows into numbered MOMENTS (events) so the brain knows which shots belong together:
 goal_1 = that goal's live shot, its replays from other angles and its own celebration; skill_4 = one dribble seen
 wide and close; chance_2 = one near miss; bus_arrival_1 = one arrival scene.
