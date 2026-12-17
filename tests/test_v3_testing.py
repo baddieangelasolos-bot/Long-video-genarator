@@ -126,6 +126,20 @@ class TestLimiter(unittest.TestCase):
         self.assertTrue(why.startswith("would wait"), why)
         self.assertEqual(ft.slept, [])
 
+    def test_a_model_with_limit_zero_is_refused_without_a_call(self):
+        lim, ft = self.make(m={"rpm": 0, "tpm": 0, "rpd": 0})
+        ok, waited, why = lim.acquire("m")
+        self.assertEqual((ok, waited), (False, 0.0))
+        self.assertTrue(why.startswith("not available"), why)
+        self.assertEqual(lim.summary()["calls"], {})
+
+    def test_by_default_there_is_no_cap_on_calls_per_run(self):
+        ft = FakeTime()
+        lim = rl.RateLimiter.from_config(clock=ft.clock, sleep=ft.sleep)
+        calls = sum(lim.acquire("gemini-4-hydrogen", 1000)[0] for _ in range(4))   # 80 % of 5 RPM = 4 calls in a minute
+        self.assertEqual(calls, 4)
+        self.assertEqual(ft.slept, [])                                              # no run budget stops or slows them
+
     def test_models_are_counted_separately_and_unknown_models_use_the_default(self):
         lim, _ = self.make(a={"rpm": 1, "run_max": 50})
         self.assertTrue(lim.acquire("a")[0])
@@ -136,9 +150,13 @@ class TestLimiter(unittest.TestCase):
         default, models = rl.load_limits()
         for m in sp.MODEL_FALLBACK_CHAIN:
             lim = {**default, **models.get(m, {})}
-            self.assertTrue(lim["rpm"] and lim["run_max"], m)
+            self.assertIsNotNone(lim["rpm"], m)
+            self.assertFalse(lim.get("run_max"), m)                            # no cap on calls per run (owner, 15 Dec 2026)
         h = models["gemini-4-hydrogen"]
-        self.assertEqual((h["rpm"], h["rpd"], h["run_max"]), (5, 20, 3))
+        self.assertEqual((h["rpm"], h["tpm"], h["rpd"]), (5, 250000, 20))       # the owner's AI Studio numbers
+        self.assertEqual((models["gemini-3.5-flash-lite"]["rpm"], models["gemini-3.5-flash-lite"]["rpd"]), (15, 500))
+        self.assertEqual((models["gemma-4-31b-it"]["tpm"], models["gemma-4-31b-it"]["rpd"]), (16000, 14400))
+        self.assertEqual(models["gemini-2.0-flash-lite"]["rpm"], 0)               # not in the free tier
         for name, v in models.items():
             self.assertIn("source", v, name)
         self.assertEqual(rl.load_limits("/nonexistent.json")[0]["rpm"], rl.FALLBACK["rpm"])
@@ -178,6 +196,17 @@ class TestPlannerUsesTheLimiter(unittest.TestCase):
         first = rep["attempts"][0]
         self.assertEqual((first["model"], first["result"], first["state"]), ("gemini-4-hydrogen", "limited", "quota_daily"))
         self.assertIn("run budget", first["message"])
+
+    def test_a_model_with_limit_zero_is_skipped_without_a_call_or_a_retry_pass(self):
+        lim = rl.RateLimiter({"rpm": 100, "tpm": None, "rpd": None, "run_max": None}, {"gemini-4-hydrogen": {"rpm": 0, "tpm": 0, "rpd": 0}})
+        plan, rep, calls, sleeps = self.run_chain(lim)
+        self.assertEqual(calls, ["gemini-3.8-flash"])
+        self.assertEqual(sleeps, [])                                           # no waiting pass for a model that cannot be asked
+        first = rep["attempts"][0]
+        self.assertEqual((first["model"], first["result"], first["state"]), ("gemini-4-hydrogen", "limited", "key_or_model"))
+        import brain_guard as bg
+        info = bg.summarize(rep["attempts"], sp.BRAIN_MODELS, [], NOW)           # the halt report can read such an attempt
+        self.assertIn("gemini-4-hydrogen", info["text"])
 
     def test_a_wait_longer_than_the_time_left_skips_the_model_for_now(self):
         ft = FakeTime()

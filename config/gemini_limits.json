@@ -1,20 +1,16 @@
 {
-  "_note": "v3 (testing). Free-tier limits PER GOOGLE PROJECT (not per key), used by scripts/rate_limiter.py to pace the brain. Google does not publish per-model free-tier numbers any more (https://ai.google.dev/gemini-api/docs/rate-limits says: read yours at https://aistudio.google.com/rate-limit), so these are the best figures found on 14 Dec 2026 and the source of each is in 'source'. If AI Studio shows other numbers for your project, edit them here. rpm = requests per minute, tpm = input tokens per minute (null = not enforced), rpd = requests per day (resets at midnight Pacific time), run_max = most calls one workflow run may make to the model (keeps the daily quota for later runs). The limiter uses only 80 percent of rpm and tpm.",
-  "default": {"rpm": 3, "tpm": null, "rpd": 20, "run_max": 3, "source": "unknown model: cautious guess"},
+  "_note": "v3 (testing). Limits of the owner's Google project (AI Studio > Rate limit page, Free tier, read from the owner's screen recording on 15 Dec 2026), used by scripts/rate_limiter.py to pace the brain. rpm = requests per minute, tpm = input tokens per minute, rpd = requests per day (resets at midnight Pacific time). rpm 0 = the model is not in the free tier: the brain skips it without a call. A model that is not listed here gets the 'default' (only a cautious per-minute pace, no cap). The limiter uses 80 percent of rpm and tpm. There is NO cap on calls per run: the brain may use a model as often as it needs while Google serves it (run_max is optional and off). Google's own 429 answer still ends a model for the day. If AI Studio shows other numbers later, edit them here.",
+  "default": {"rpm": 3, "tpm": null, "rpd": null, "run_max": null, "source": "model not in the AI Studio list: cautious pace only"},
   "models": {
-    "gemini-4-hydrogen": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "scriptbyai.com, free-tier example quotas, Dec 2026"},
-    "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "freeinference.dev via activepieces.com (5 RPM, 20 RPD), Dec 2026"},
-    "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "freeinference.dev (5 RPM); dev.to measurement 25 Oct 2026 (daily limit 20)"},
-    "gemini-3.5-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "dev.to measurement 25 Oct 2026 (15 RPM); freeinference.dev (500 RPD)"},
-    "gemini-3.1-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "dev.to measurement (15 RPM); daily limit is an estimate"},
-    "gemini-3-flash-preview": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "docs.claude-mem.ai (5 RPM); daily limit is an estimate"},
-    "gemini-2.5-pro": {"rpm": 5, "tpm": 250000, "rpd": 100, "run_max": 4, "source": "Google's older free-tier table (legacy model)"},
-    "gemini-2.5-flash": {"rpm": 5, "tpm": 250000, "rpd": 250, "run_max": 6, "source": "docs.claude-mem.ai (5 RPM); pypi gemini-flux (250 RPD)"},
-    "gemini-2.5-flash-lite": {"rpm": 10, "tpm": 250000, "rpd": 1000, "run_max": 6, "source": "docs.claude-mem.ai (10 RPM); pypi gemini-flux (1000 RPD)"},
-    "gemini-2.0-flash-lite": {"rpm": 15, "tpm": null, "rpd": 200, "run_max": 6, "source": "estimate (legacy model)"},
-    "gemma-4-31b-it": {"rpm": 30, "tpm": null, "rpd": 14400, "run_max": 6, "source": "freeinference.dev via activepieces.com (30 RPM, 14,400 RPD)"},
-    "gemma-4-26b-a4b-it": {"rpm": 30, "tpm": null, "rpd": 14400, "run_max": 6, "source": "estimate: same as gemma-4-31b-it"},
-    "gemini-flash-latest": {"rpm": 5, "tpm": 250000, "rpd": 20, "run_max": 3, "source": "rolling alias of the newest Flash: estimate"},
-    "gemini-flash-lite-latest": {"rpm": 15, "tpm": 250000, "rpd": 500, "run_max": 6, "source": "rolling alias of the newest Flash-Lite: estimate"}
+    "gemini-4-hydrogen": {"rpm": 5, "tpm": 250000, "rpd": 20, "source": "AI Studio, 15 Dec 2026 (28-day peak: 4 RPM, 57.13K TPM, 26 requests in a day = over the limit)"},
+    "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "source": "AI Studio, 15 Dec 2026 (28-day peak: 2 RPM, 24.96K TPM, 10 RPD)"},
+    "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20, "source": "AI Studio, 15 Dec 2026 (28-day peak: 3 RPM, 1.44K TPM, 8 RPD)"},
+    "gemini-3.5-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "source": "AI Studio, 15 Dec 2026 (28-day peak: 11 RPM, 127.3K TPM, 92 RPD)"},
+    "gemini-3.1-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500, "source": "AI Studio, 15 Dec 2026 (28-day peak: 5 RPM, 30.28K TPM, 35 RPD)"},
+    "gemini-3-flash-preview": {"rpm": 5, "tpm": 250000, "rpd": 20, "source": "AI Studio row 'Gemini 3 Flash', 15 Dec 2026"},
+    "gemini-2.5-flash-lite": {"rpm": 10, "tpm": 250000, "rpd": 20, "source": "AI Studio row 'Gemini 2.5 Flash Lite', 15 Dec 2026"},
+    "gemini-2.0-flash-lite": {"rpm": 0, "tpm": 0, "rpd": 0, "source": "AI Studio row 'Gemini 2 Flash Lite': limit 0 (not in the free tier), 15 Dec 2026"},
+    "gemma-4-31b-it": {"rpm": 30, "tpm": 16000, "rpd": 14400, "source": "AI Studio row 'Gemma 4 31B', 15 Dec 2026 (16K tokens per minute: a big plan prompt may not fit)"},
+    "gemma-4-26b-a4b-it": {"rpm": 30, "tpm": 16000, "rpd": 14400, "source": "AI Studio row 'Gemma 4 26B', 15 Dec 2026 (tokens and daily limit read, RPM assumed equal to 31B)"}
   }
 }

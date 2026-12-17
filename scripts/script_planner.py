@@ -342,7 +342,9 @@ def plan_with_gemini(ctx: dict, client: Any, models: list[str], max_repairs: int
                     if not ok:
                         now = clock()
                         log.warning("Rate limiter: %s not asked now (%s)", model, why)
-                        if why.startswith("run budget"):      # the daily quota is protected: this model is done for this run
+                        if why.startswith("not available"):    # limit 0 in AI Studio: asking would only cost a 429
+                            rec = {"model": model, "result": "limited", "message": "rate limiter: " + why, "state": "key_or_model"}
+                        elif why.startswith("run budget"):     # only when run_max is set in the config (off by default)
                             rec = {"model": model, "result": "limited", "message": "rate limiter: " + why, "state": "quota_daily",
                                    "at": bg.daily_reset(now).isoformat(), "basis": "safe"}
                         else:                                  # a per-minute wait: a later pass asks again
@@ -488,8 +490,9 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
         if client is not None:
             log.info("Brain models (primary + %d fallbacks, master template in the prompt): %s", len(BRAIN_MODELS) - 1, ", ".join(BRAIN_MODELS))
             limiter = rl.RateLimiter.from_config()      # v3 (testing): paces every brain call by the model's RPM / TPM / per-run budget
-            log.info("Rate limiter (v3): " + "; ".join(f"{m} {limiter.limit_for(m)['rpm']} RPM / {limiter.limit_for(m)['rpd']} RPD / "
-                     f"{limiter.limit_for(m)['run_max']} calls per run" for m in BRAIN_MODELS[:4]) + " ... (config/gemini_limits.json)")
+            log.info("Rate limiter (v3, no cap on calls per run): " + "; ".join(
+                f"{m} {limiter.limit_for(m)['rpm']} RPM / {limiter.limit_for(m)['tpm'] or '-'} TPM" for m in BRAIN_MODELS[:5])
+                + " ... (config/gemini_limits.json)")
             plan, report = plan_with_gemini(ctx, client, BRAIN_MODELS, max_repairs=args.max_repairs, caller=call_gemini,
                                             limiter=limiter)
             if plan:

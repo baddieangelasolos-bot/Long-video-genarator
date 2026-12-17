@@ -2,14 +2,14 @@
 
 Why: in the 14 Dec run Hydrogen answered 429 (quota), so the plan came from the last model of the chain. Limits are per Google
 project and per model: requests per minute (RPM), input tokens per minute (TPM) and requests per day (RPD, reset at midnight
-Pacific time). Google publishes no per-model free-tier numbers any more, so config/gemini_limits.json holds the best figures
-found (with sources) and the owner can overwrite them with what AI Studio shows for the project.
+Pacific time). config/gemini_limits.json holds the owner's real numbers (AI Studio rate-limit page, read on 15 Dec 2026).
 
 What it does, per model (the sliding window is 60 s; only 80 percent of RPM and TPM is used, because Google's counters are not exact):
   * waits until a call fits inside RPM and TPM (never longer than max_wait_s; a longer wait means: skip the model for now),
-  * keeps a per-run call budget (run_max) so one run cannot spend the day's quota (RPD) of a model,
-  * the daily count of OTHER runs cannot be seen from inside one run: Google's own 429 answer still ends a model for the day
-    (script_planner / brain_guard), the limiter only makes sure this run does not cause it.
+  * refuses a model whose limit is 0 (not in the free tier) without a call,
+  * there is NO cap on calls per run (owner, 15 Dec 2026: the brain may use a model as often as it needs while Google serves it);
+    run_max in the config is optional and off. The daily count (RPD) cannot be seen from inside one run: Google's own 429
+    answer still ends a model for the day (script_planner / brain_guard).
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ SAFETY = 0.8                   # use at most 80 % of RPM / TPM
 WINDOW_S = 60.0
 CHARS_PER_TOKEN = 3.5          # a safe (low) estimate for English text and JSON: more tokens than the usual 4 chars
 MAX_WAIT_S = 70.0                # a wait longer than this means: skip the model for now, a later pass asks again
-FALLBACK = {"rpm": 3, "tpm": None, "rpd": 20, "run_max": 3, "source": "built-in fallback"}
+FALLBACK = {"rpm": 3, "tpm": None, "rpd": None, "run_max": None, "source": "built-in fallback"}
 
 
 def estimate_tokens(*texts: str) -> int:
@@ -88,8 +88,10 @@ class RateLimiter:
 
     def acquire(self, model: str, tokens: int = 0, max_wait_s: float = MAX_WAIT_S) -> tuple[bool, float, str]:
         """Wait for a free slot and count the call. Returns (ok, seconds waited, reason). ok=False: do not call this model now;
-        reason starts with 'run budget' (this run used the model's run_max) or 'would wait' (the wait is over max_wait_s)."""
+        reason starts with 'not available' (limit 0), 'run budget' (only when run_max is set) or 'would wait' (over max_wait_s)."""
         lim = self.limit_for(model)
+        if lim.get("rpm") == 0:
+            return False, 0.0, "not available: the AI Studio limit of this model is 0 (not in the free tier)"
         if lim.get("run_max") and self.calls.get(model, 0) >= lim["run_max"]:
             return False, 0.0, f"run budget used ({lim['run_max']} calls this run, to protect the daily limit of {lim.get('rpd', '?')} requests)"
         need = self.wait_needed(model, tokens)
