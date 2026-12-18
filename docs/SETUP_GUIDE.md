@@ -1,7 +1,7 @@
 # Setup guide: Long Video Generator (master path, workflow v2)
 
 Updated 30 Nov 2026. The workflow has run for real on GitHub Actions with real Gemini, Apps Script, Drive and mail
-(the 27 Nov 2026 run made a video and exported it to Drive). Status and open items: `STATUS.md`.
+(the 27 Nov 2026 run made a video and exported it to Drive). Status and open items: [STATUS.md](STATUS.md).
 
 ## 0. Security first (5 min)
 1. Revoke every GitHub token and Gemini key ever pasted in chat (GitHub > Settings > Developer settings > Tokens; Google AI Studio > API keys). Create a NEW Gemini key.

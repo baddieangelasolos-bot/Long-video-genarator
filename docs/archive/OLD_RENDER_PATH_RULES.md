@@ -1,6 +1,6 @@
 # Workflow rule changes (v2) - paste over the matching parts of the project blueprint
 
-> **Outdated copy, kept for history.** The current version is [docs/WORKFLOW_RULES_v2.md](docs/WORKFLOW_RULES_v2.md). "v2" here is an old rules version of the old render path (`MASTER_RENDER=0`), not workflow v2 (detailed labelling, see [README.md](README.md)).
+> **Old render path only** (`MASTER_RENDER=0`, not the default). "v2" here is an old rules version, not workflow v2 (detailed labelling, see [README.md](../../README.md)). The default master path follows `config/master_rendering_template.json`, see [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [RENDERING_TEMPLATE.md](../RENDERING_TEMPLATE.md).
 
 ## CHANGED: wide shots are now allowed (a few)
 Old rule removed: "reject extreme wide-angle tactical shots where the player is tiny".
@@ -29,3 +29,11 @@ goal-net mesh covering the view, hidden internal cuts (check with exact scan AND
 Bars 5% top/bottom until ~2:00. Saturation 0.51, luma mean 81, contrast (std) 42, p95 luma 197, vignette ratio 0.91.
 Real shot median ~4 s (2.4-8.5 s). 16 flash events (7.3/min). Slow-motion share small. Body mix ~50/25/25 close/medium/wide.
 Its own music is ~88 BPM and its cuts are NOT tightly beat-locked (13% within 40 ms); our beat-locking to the supplied music is kept.
+
+## v3 additions (dynamic sources, reference-driven style)
+- Sources: all videos in the Drive source folder are used (see SETUP_GUIDE section 4). The title comes from identification (visible text cues only), never from a face.
+- Reference present: Gemini WATCHES it every run; `pipeline/style.json` merges Gemini's look (tint, transitions, zoom, slow motion) with the measured numbers (min clip, pacing, bars, grade target). Measured numbers win for numbers. No reference or no Gemini: the default rules above apply.
+- Minimum clip: 3.0 s by default, the reference's own minimum when present (never below 1.2 s). Letterbox 5.09% default, reference value when present.
+- Output fps follows the footage (24/25/30/50/60, MAX_FPS cap, FPS_OVERRIDE). Video length = audible end of the music; shorter (SHORTER VIDEO notice, floor 12 s planned) when footage cannot support the wide-shot cap.
+- Quality: Lanczos scaling, supersampled sub-pixel zoom, real-frame slow motion (blend only if the source lacks frames), HDR tone-mapped to SDR, x264 preset slow CRF 15, stream-copy assembly.
+- Owner override file: `autonomy/overrides.json` (player, club).

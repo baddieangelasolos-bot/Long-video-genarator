@@ -15,7 +15,7 @@ moments (`goal_1` with its replays and its own celebration) and only the target 
 retired and not maintained; there is no undo path. Every change from now on goes into `main`. The old branch `v1-stable`
 is an unused snapshot.
 
-Details: [docs/MASTER_TEMPLATE_GUIDE.md](docs/MASTER_TEMPLATE_GUIDE.md), sections "Workflow versions" and "v2".
+Details: [docs/VERSION_HISTORY.md](docs/VERSION_HISTORY.md). The rulebook the brain follows is [docs/RENDERING_TEMPLATE.md](docs/RENDERING_TEMPLATE.md) (the file itself is `config/master_rendering_template.json`).
 
 ## Run it
 
@@ -93,7 +93,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 | `security/` | the secret scanner and its report |
 | `known_good/` | a saved plan for one old input set (old path only) |
 | `tests/` | unit and end-to-end tests (Gemini is mocked) |
-| `docs/` | guides, see below |
+| `docs/` | all documents, start with [docs/README.md](docs/README.md) |
 
 ## Tests
 
@@ -109,12 +109,14 @@ python -m unittest tests.test_pipeline   # renders real test videos; the beat-sn
 
 | File | About |
 |---|---|
-| [STATUS.md](STATUS.md) | what works today, what was verified on real runs, what is open |
-| [docs/MASTER_TEMPLATE_GUIDE.md](docs/MASTER_TEMPLATE_GUIDE.md) | the master path in detail and the change history (v3 to v5.2, then workflow v2) |
+| [docs/README.md](docs/README.md) | index of every document (start here) |
+| [docs/RENDERING_TEMPLATE.md](docs/RENDERING_TEMPLATE.md) | the master rendering template: the rules, limits and pacing the brain and the renderer follow |
+| [docs/VERSION_HISTORY.md](docs/VERSION_HISTORY.md) | every version and change record (v3 to v5.2, workflow v2, today's state) |
+| [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | the master path in detail: files, steps, usage |
 | [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md) | Apps Script, secrets, Drive folders, first run, reading the mails |
+| [docs/STATUS.md](docs/STATUS.md) | what works today, what was verified on real runs, what is open |
 | [docs/BRIDGE_BATCH.md](docs/BRIDGE_BATCH.md) | how code changes are pushed through the Make bridge |
-| [docs/WORKFLOW_RULES_v2.md](docs/WORKFLOW_RULES_v2.md) | rules of the old render path (`MASTER_RENDER=0`); not workflow v2 |
-| [TRIGGER_RULES.md](TRIGGER_RULES.md), [RELAY_SETUP.md](RELAY_SETUP.md) | older notes: a chat as trigger switch, and the first relay setup |
+| [docs/archive/](docs/archive/) | old notes kept for history (old render path rules, relay setup, trigger rules, outdated copies) |
 
 ## Limits
 

@@ -1,7 +1,7 @@
-# Status (14 Dec 2026)
+# Status (18 Dec 2026)
 
 **Version**: workflow v2 is the permanent version (owner decision, 14 Dec 2026): detailed labelling and target player only, on `main`. Earlier versions are retired.
-Default path: the master path (`MASTER_RENDER=1`), see docs/MASTER_TEMPLATE_GUIDE.md.
+Default path: the master path (`MASTER_RENDER=1`), see [HOW_IT_WORKS.md](HOW_IT_WORKS.md); the rules it follows are in [RENDERING_TEMPLATE.md](RENDERING_TEMPLATE.md); the version records are in [VERSION_HISTORY.md](VERSION_HISTORY.md).
 
 ## Verified on a real run (GitHub Actions, real Gemini, Drive, mail)
 27 Nov 2026, v5 code (before v5.1, v5.2 and workflow v2): full success.
@@ -10,7 +10,7 @@ Default path: the master path (`MASTER_RENDER=1`), see docs/MASTER_TEMPLATE_GUID
 - Render 608 s, 1920x1080 at 60 fps; exported to Drive; whole run 47.7 minutes.
 - Problems found in its logs, fixed in v5.2: the brain asked Google's v1 API and skipped 3 models; the audio ended at 0.0 dB instead of -1 dB; the QA audio warning fired on normal music.
 - Still advisory: QA found 3 clip boundaries without a visible cut (not investigated).
-Earlier test runs halted or failed; their fixes are the v4 and v5 sections of docs/MASTER_TEMPLATE_GUIDE.md.
+Earlier test runs halted or failed; their fixes are the v4 and v5 records in [VERSION_HISTORY.md](VERSION_HISTORY.md).
 
 ## Pushed after the last real run (unit tests pass, not yet run for real)
 - v5.1 (28 Nov): `gemini-4-hydrogen` first in the brain chain and in every router role.
@@ -19,6 +19,7 @@ Earlier test runs halted or failed; their fixes are the v4 and v5 sections of do
 - Workflow v2 (1 Dec): only the target player's clips: identify reads his shirt number, name and kit; labelling answers per window whether he is the main player; other players' footage is removed before the brain plans.
 
 ## Known and open
+- **Timing problems seen in the video of run #58 (18 Dec 2026, plan by `gemini-flash-lite-latest`)**, found in the owner's screen recording: (1) ghost frames at about 2:29: a cross-dissolve that is part of the source clip ended up inside one cut, because the cut detector (`pipeline/cutq.py`) only sees hard cuts; (2) a jump at about 2:20: two windows of the same continuous wide shot were placed back to back, and no rule forbids that (`E-OVERLAP` only stops overlapping windows, `W-EVENT` is a warning and ignores the same shot). Cause and proposed fixes were sent to the owner; nothing is changed until the owner approves.
 - The owner's latest video (before 1 Dec) showed goals, skills and clips of other players: fixed by the 1 Dec change, not yet checked on a real run.
 - Labelling, identify and the brain share the Gemini free-tier quota of one Google project; with Hydrogen first everywhere, labelling may use quota the brain needs (estimate, not measured).
 - The brain reads only text; moments are grouped per source video only.

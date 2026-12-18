@@ -1,0 +1,32 @@
+# Documents: start here
+
+| I want to... | Read |
+|---|---|
+| see the rules, limits and pacing the brain and the renderer follow | [RENDERING_TEMPLATE.md](RENDERING_TEMPLATE.md) (the file itself: `config/master_rendering_template.json`) |
+| see what changed in which version, and today's version | [VERSION_HISTORY.md](VERSION_HISTORY.md) |
+| understand how a run works, step by step | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) |
+| set the workflow up (Apps Script, secrets, Drive folders) and read the mails | [SETUP_GUIDE.md](SETUP_GUIDE.md) |
+| see what works today and what is still open | [STATUS.md](STATUS.md) |
+| push code changes through the Make bridge | [BRIDGE_BATCH.md](BRIDGE_BATCH.md) |
+| find the Apps Script that receives the status mails and uploads the video | [Code_v2_upload.gs](Code_v2_upload.gs) |
+| read old notes | [archive/](archive/) |
+
+## Folder layout
+
+```
+README.md                 what the project is and how to run it
+docs/
+  README.md               this index
+  RENDERING_TEMPLATE.md   the master rendering template, readable
+  VERSION_HISTORY.md      versions and change records
+  HOW_IT_WORKS.md         architecture and usage
+  SETUP_GUIDE.md          setup and mails
+  STATUS.md               state and open items
+  BRIDGE_BATCH.md         pushing changes through Make
+  Code_v2_upload.gs       Apps Script (kept here: the tests read this path)
+  archive/                old notes kept for history, not used any more
+```
+
+## Current version
+
+Workflow **v2**, permanent since 14 Dec 2026, on `main`. Earlier versions are retired.

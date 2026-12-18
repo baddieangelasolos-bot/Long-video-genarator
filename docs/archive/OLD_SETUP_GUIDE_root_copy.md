@@ -1,6 +1,6 @@
 # Setup guide: autonomous highlight pipeline (Mode B)
 
-> **Outdated copy, kept for history.** The current setup guide is [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
+> **Outdated copy, kept for history.** The current setup guide is [SETUP_GUIDE.md](../SETUP_GUIDE.md).
 
 Nothing here has run on real GitHub Actions, Gemini, Apps Script or email yet. Expect the first run to need small fixes; the Mechanic will tell you what.
 
