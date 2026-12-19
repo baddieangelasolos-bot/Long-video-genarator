@@ -8,6 +8,7 @@ type is not allowed in its section is dropped. Nothing is ever invented, and tim
 from __future__ import annotations
 
 import catalog_tools as ct
+import shot_events as se
 import timeline_core as core
 
 
@@ -150,6 +151,35 @@ def drop_dups(shots: list[dict], ctx: dict, notes: list[str]) -> None:
         else:
             keep.append(s)
     shots[:] = keep
+
+
+def join_same_shot_stutters(shots: list[dict], ctx: dict, notes: list[str]) -> int:
+    """v4 (testing): two neighbouring clips of ONE camera shot that skip a small bit of time (more than CONTINUOUS_TOL_S, less than
+    SAME_SHOT_MIN_SKIP_S) look like a stutter, not a cut. The later clip is moved back so it continues where the earlier one ended
+    (it stays inside the same catalog segment and keeps its length). A clear skip (2 s or more) is a deliberate cut and stays;
+    a move that would reuse footage of another clip, or leave the catalog segment, is not made. Needs `shot` in the catalog."""
+    cat = ctx.get("catalog") or []
+    if not any("shot" in g for g in cat):
+        return 0
+    n = 0
+    for i in range(1, len(shots)):
+        prev, cur = shots[i - 1], shots[i]
+        gap = se.same_shot_gap(prev, cur, cat)
+        if gap is None or not (se.CONTINUOUS_TOL_S < gap < se.SAME_SHOT_MIN_SKIP_S):
+            continue
+        new = round(se.window_end(prev) + 0.02, 3)       # 0.02 s margin: trim_overlaps keeps the same margin between windows
+        new_end = new + cur["duration"] * cur["speed_multiplier"]
+        seg = se.segment_at(cat, cur["source_video_file"], cur["shot_type"], cur["trim_start"], se.window_end(cur))
+        if seg is None or new < seg["start"] - 0.001 or new_end > seg["end"] + 0.05:
+            continue
+        if any(o is not cur and o["source_video_file"] == cur["source_video_file"]
+               and o["trim_start"] < new_end and se.window_end(o) > new for o in shots):
+            continue
+        notes.append(f"repair: {cur['shot_id'] if 'shot_id' in cur else 'a clip'} now continues the previous clip of the same camera shot "
+                     f"({gap:.1f}s skip looked like a stutter)")
+        cur["trim_start"] = new
+        n += 1
+    return n
 
 
 def fix_celebration(shots: list[dict], cons: dict, notes: list[str]) -> None:

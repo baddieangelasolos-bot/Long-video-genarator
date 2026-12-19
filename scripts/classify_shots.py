@@ -219,7 +219,9 @@ def merge_rows(rows: list[dict], labels: dict[str, tuple], min_quality: int,
                     seg[k] = v
             segs.append(seg)
     for s in segs:
-        s.pop("_shot", None)
+        shot = s.pop("_shot", None)
+        if shot is not None:
+            s["shot"] = round(float(shot), 2)          # v4 (testing): id of the camera shot (its start time); planner and repair use it
     return segs
 
 

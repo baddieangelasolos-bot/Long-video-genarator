@@ -1,10 +1,23 @@
 import sys, json, subprocess, numpy as np, os, tempfile, shutil
 from PIL import Image, ImageDraw, ImageFont
-from cutq import cuts
-name,fps,dur,minlen=sys.argv[1],float(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]); S='/home/claude/work/src'; O='/home/claude/work/shots'
+from cutq import cuts, dissolves
+name,fps,dur,minlen=sys.argv[1],float(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]); S=os.environ.get('LVG_SRC_DIR','/home/claude/work/src'); O=os.environ.get('LVG_SHOTS_DIR','/home/claude/work/shots')
 c=cuts(name,0,dur,fps); t=[0.0]+[x[0] for x in c]+[dur]; d=np.load(f'{S}/full_{name}.npy')
-rows=[]
+# v4 (testing): a cross-dissolve inside a shot is cut out (the footage before and after it become two separate shots), so no clip window can contain the blend
+dz=dissolves(name,0,dur,fps); pieces=[]
 for a,b in zip(t[:-1],t[1:]):
+    segs=[(a,b)]
+    for zs,ze in dz:
+        nxt=[]
+        for x,y in segs:
+            if ze<=x or zs>=y: nxt.append((x,y)); continue
+            if zs>x: nxt.append((x,zs))
+            if ze<y: nxt.append((ze,y))
+        segs=nxt
+    pieces+=segs
+if dz: print(name,len(dz),'dissolve zone(s) excluded:',dz,flush=True)
+rows=[]
+for a,b in pieces:
     if b-a<minlen: continue
     ua,ub=a+0.1,b-0.1; k=int(np.ceil((ub-ua)/10.0)) or 1
     for i in range(k):

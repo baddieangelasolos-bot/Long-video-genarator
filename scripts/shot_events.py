@@ -224,6 +224,29 @@ def counts(catalog: list[dict]) -> dict[str, int]:
 
 
 # --------------------------------------------------------------------------- #
+# Same camera shot, neighbouring clips (v4, testing): no stutter
+# --------------------------------------------------------------------------- #
+SAME_SHOT_MIN_SKIP_S = 2.0     # two clips of ONE camera shot placed one after the other must continue or skip at least this much
+CONTINUOUS_TOL_S = 0.15        # a skip up to this is a continuous play (no visible jump)
+
+
+def window_end(s: dict) -> float:
+    return s["trim_start"] + s["duration"] * s.get("speed_multiplier", 1.0)
+
+
+def same_shot_gap(prev: dict, cur: dict, catalog: list[dict]) -> float | None:
+    """Seconds skipped between two neighbouring windows of ONE camera shot (negative = backwards), or None when the catalog does not
+    say they are one shot (no `shot` field, another source, or windows outside the catalog)."""
+    if prev["source_video_file"] != cur["source_video_file"]:
+        return None
+    ga = segment_at(catalog, prev["source_video_file"], prev["shot_type"], prev["trim_start"], window_end(prev))
+    gb = segment_at(catalog, cur["source_video_file"], cur["shot_type"], cur["trim_start"], window_end(cur))
+    if not ga or not gb or ga.get("shot") is None or ga.get("shot") != gb.get("shot"):
+        return None
+    return cur["trim_start"] - window_end(prev)
+
+
+# --------------------------------------------------------------------------- #
 # Target player only (v2, 1 Dec 2026)
 # --------------------------------------------------------------------------- #
 CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait", "player_exit_bus_or_tunnel",

@@ -20,6 +20,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | workflow v2, target player only | 1 Dec 2026 | only the target player's clips are used | **current** |
 | workflow v2 permanent | 14 Dec 2026 | owner decision: the current version stays; earlier versions are retired | **current** |
 | docs reorganised | 18 Dec 2026 | docs folder sorted, this history and the template page added, no code changed | - |
+| **v4 (testing)** | 18 Dec 2026 | no ghost frames from dissolves inside source clips; no stutter between neighbouring clips of one camera shot | **testing, not in the current version** |
 
 ## How to add a record
 
@@ -100,3 +101,22 @@ When something changes, add one row to the summary and one section below: the da
 - `docs/MASTER_TEMPLATE_GUIDE.md` became `docs/HOW_IT_WORKS.md` (architecture and usage); its version sections moved here word for word.
 - `STATUS.md` moved to `docs/STATUS.md`. Old and duplicate notes moved to `docs/archive/` (old render path rules, the outdated copies of the setup guide and the rules, the relay setup and the trigger rules).
 - No code, workflow or template file was changed.
+
+### v4 (testing, 18 Dec 2026): ghost frames and stutter cuts
+Not part of the current version (workflow v2); it lives in the branch `v4-testing` until the owner has tested it and decides.
+
+**Why**: the owner's screen recording of the video of run #58 showed (1) ghost frames at about 2:29, where a cross-dissolve of the source footage sat inside one clip, and (2) a stutter at about 2:20, where two neighbouring clips of the same continuous wide shot skipped a small bit of time. The renderer cut frame-exactly in both cases; the planning side let them through.
+
+**Change 1, dissolves** (`pipeline/fullscan.py`, `pipeline/cutq.py`, `pipeline/shots.py`):
+- `fullscan.py` now also writes `gradual_<name>.npz`: for every frame, `dk` (how different the frame 0.4 s earlier is) and `res` (how far the middle frame is from the 50/50 mix of both ends). In a linear dissolve or fade the middle frame is the mix, so `res` is near 0 while `dk` is large; a hard cut gives `res` of about `dk / 2` and real motion gives a large `res`. The script is now importable (`if __name__ == "__main__"`) and the folder can be set with `LVG_SRC_DIR` (default unchanged).
+- `cutq.find_dissolves()` / `cutq.dissolves()` turn that into zones (dk > 14 and res <= max(2.5, 0.3 x dk), 0.1 s padding). `cuts()` is unchanged.
+- `shots.py` cuts every dissolve zone out of its shot: the footage before and after become two separate shots, so no catalog segment and no clip window can contain the blend. The log line `N dissolve zone(s) excluded` shows what was found. Without `gradual_<name>.npz` (an old scan) nothing changes.
+
+**Change 2, stutter** (`scripts/classify_shots.py`, `scripts/script_planner.py`, `scripts/shot_events.py`, `scripts/plan_repair.py`, `scripts/timeline_core.py`, `scripts/comp_rules.py`):
+- Catalog segments now carry `shot`, the id (start time) of their camera shot.
+- Rule: two neighbouring clips of one camera shot must either continue (skip 0.15 s or less) or skip at least 2 s. A skip in between looks like a stutter. Constants `SAME_SHOT_MIN_SKIP_S` and `CONTINUOUS_TOL_S` are in `shot_events.py`; the template file is not changed. The template's goal rule (a goal built from 2-3 short parts of one segment) stays possible: its parts skip more than 2 s.
+- `plan_repair.join_same_shot_stutters()` moves the later clip back so it continues the earlier one (same length, same segment, 0.02 s margin); it does nothing if the move would reuse footage of another clip. It runs before the length fit and again after the refill.
+- `comp_rules` warns `W-STUTTER` (a plan is never rejected for it), and the brain prompt got EVENT RULE (e).
+
+**Tests**: `python -m unittest tests.test_v4_testing` (11): synthetic dissolve, fade, pan and still footage; a real FFmpeg test video with a cross-dissolve through `fullscan.py`, `cutq.py` and `shots.py`; the repair and the warning; the `shot` field.
+

@@ -105,6 +105,8 @@ def load_catalog(path: str | None, ctx: dict) -> list[dict]:
                 seg["moment"] = se.clean_text(r["moment"])
             if r.get("target") in se.TARGETS:
                 seg["target"] = r["target"]
+            if isinstance(r.get("shot"), (int, float)) and not isinstance(r.get("shot"), bool):
+                seg["shot"] = round(float(r["shot"]), 2)        # v4 (testing): camera shot id, used to keep neighbouring clips from stuttering
             good.append(seg)
         except (KeyError, ValueError, TypeError):
             dropped += 1
@@ -167,7 +169,9 @@ def build_prompt(ctx: dict, errors: list[str] | None = None, previous: str | Non
                          "shot first; a replay from another view may follow it; (b) a celebration in main must be the celebration "
                          "of the goal right before it (the same event id); (c) never use two parts of one event with the same "
                          "view, because the same camera shows the same footage (G7); (d) different event ids are different "
-                         "moments: never mix parts of two goals, and never show one moment in two places of the video.")
+                         "moments: never mix parts of two goals, and never show one moment in two places of the video; (e) two clips of the "
+                         "same camera shot placed one after the other must either continue where the first ended or skip at least 2 s: a "
+                         "smaller skip looks like a stutter (code moves the later clip back to continue).")
             lines.append(f"CATALOG (file|start|end|shot_type|quality|event|role|view|{'target|' if tmode else ''}what happens). "
                          "A shot's whole window must sit inside ONE catalog segment of the same shot_type:")
             lines += [f"{g['source_video_file']}|{g['start']}|{g['end']}|{g['shot_type']}|{g['quality']}|{g.get('event', '-')}|"

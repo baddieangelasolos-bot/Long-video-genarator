@@ -5,6 +5,7 @@ comp_rules.py - composition rules that decide WHAT is in the video (timeline_cor
  C-CELEB  a celebration in main only directly after a goal or penalty goal (M14)                always an error
  C-DUP    no window inside an excluded duplicate range (G7)                                       always an error
  W-EVENT  v2 (detailed labelling): a main celebration of another goal, or one event shown twice from the same view
+ W-STUTTER v4 (testing): two neighbouring clips of one camera shot with a small skip (0.15 s to 2 s) in between; warning only, repaired
           (two different catalog segments)                                                        warning only
 """
 from __future__ import annotations
@@ -73,6 +74,13 @@ def check(shots: list[dict], ctx: dict, strict: bool = True) -> tuple[list[str],
                 if k in seen and seen[k] != id(g):
                     warns.append(f"W-EVENT {s['shot_id']}: {g['event']} is shown twice from the {g['view']} view (same footage, G7)")
                 seen.setdefault(k, id(g))
+
+    if any(g.get("shot") is not None for g in cat):   # W-STUTTER (v4): warning only; plan_repair.join_same_shot_stutters fixes it
+        for p, c in zip(shots, shots[1:]):
+            gap = se.same_shot_gap(p, c, cat)
+            if gap is not None and se.CONTINUOUS_TOL_S < gap < se.SAME_SHOT_MIN_SKIP_S:
+                warns.append(f"W-STUTTER {c.get('shot_id', '?')}: follows {p.get('shot_id', '?')} of the same camera shot after a "
+                             f"{gap:.1f}s skip (looks like a stutter, a skip of {se.SAME_SHOT_MIN_SKIP_S:g}s or more is a clean cut)")
 
     intro = [s for s in shots if s["section"] == "intro"]
     scenes = set(cons.get("intro_scene_types", []))

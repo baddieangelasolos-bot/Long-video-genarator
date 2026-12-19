@@ -466,6 +466,7 @@ def repair(plan: dict, ctx: dict) -> tuple[dict, list[str]]:
     pr.drop_disallowed(shots, cons, notes)
     pr.drop_dups(shots, ctx, notes)
     pr.fix_celebration(shots, cons, notes)
+    pr.join_same_shot_stutters(shots, ctx, notes)       # v4 (testing): no small time skip inside one camera shot
     pr.reclamp(shots, cons)
     _trim_overlaps(shots, notes, cons)
     pr.reclamp(shots, cons)
@@ -474,6 +475,7 @@ def repair(plan: dict, ctx: dict) -> tuple[dict, list[str]]:
         if not pr.shed_wide(shots, target, tpl, notes):
             break
         _fit_to_budget(shots, sources, target, tpl, ctx.get("catalog"), notes)
+    pr.join_same_shot_stutters(shots, ctx, notes)       # again after the refill: it can put two clips of one shot side by side
     for i, s in enumerate(shots):
         s["shot_id"] = f"S{i + 1:03d}"
     return {"timeline": shots}, notes
