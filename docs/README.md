@@ -10,6 +10,7 @@
 | push code changes through the Make bridge | [BRIDGE_BATCH.md](BRIDGE_BATCH.md) |
 | find the Apps Script that receives the status mails and uploads the video | [Code_v2_upload.gs](Code_v2_upload.gs) |
 | read old notes | [archive/](archive/) |
+| brief a new Claude chat on this project | [../claude/START_HERE.md](../claude/START_HERE.md) |
 
 ## Folder layout
 

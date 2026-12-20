@@ -1,0 +1,41 @@
+# Handover: the state of the project
+
+Written 20 Dec 2026. If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
+
+## The project in four lines
+- **Long Video Generator**: turns football clips and one music track from the owner's Google Drive into one long highlight video (1920x1080, 60 fps, length = the audible music), fully automatically on GitHub Actions (workflow `ingest-drive`). Gemini labels the footage and plans the edit under the owner's master rendering template; FFmpeg renders; the result goes back to Drive and the owner gets mails.
+- Repository: `baddieangelasolos-bot/Long-video-genarator` (public). Default branch `main`.
+- The owner starts runs by hand: GitHub > Actions > ingest-drive > Run workflow (there is a "Use workflow from" branch picker). A run takes 45 to 75 minutes.
+- The last real video: run #58, player LAMINE YAMAL / FC BARCELONA, 7 source files, 3 min 17 s, plan written by `gemini-flash-lite-latest` (the last model of the chain, because the better ones were out of quota).
+
+## Versions and branches (the facts)
+| Branch | Commit | What it is | Rule |
+|---|---|---|---|
+| `main` | `031b83d` at the time of writing, plus the commit that added this folder | **workflow v2, permanent**. Docs reorganised (`docs/README.md` is the index). | The owner's version. Change it only when approved. |
+| `v4-testing` | `f405e76` | main + two fixes: (1) no ghost frames from cross-dissolves inside source clips (gradual-transition detector in `pipeline/fullscan.py`, `cutq.py`, `shots.py`); (2) no stutter between neighbouring clips of one camera shot (catalog `shot` id, `plan_repair.join_same_shot_stutters`, `W-STUTTER`). 11 tests in `tests/test_v4_testing.py`. | The owner tests it by running the workflow from this branch and decides about merging, personally or by telling you. **Never merge it on your own.** |
+| `v3-testing` | `fd56514` | a separate test version: bus/tunnel clips kept when the target player is "unsure"; Gemini 4 Hydrogen reserved for the brain and the Mechanic (labelling uses other models); a rate limiter for the brain with the owner's real limits and no cap on calls per run. | The owner does not want it merged into `main`. Leave it alone unless asked. |
+| `v1-stable` | `d11a254` | retired old version | Ignore. |
+
+## Why v4-testing exists (so you can explain it in one breath)
+The owner's screen recording of the run #58 video showed (1) ghost frames at about 2:29: a cross-dissolve that is part of the source clip sat inside one cut, because the cut detector (`pipeline/cutq.py`) saw only hard cuts; (2) a stutter at about 2:20: two neighbouring windows of one continuous wide shot placed back to back with a small skip in between. Claude was sure about the first and matched the second from the recording only; run #58's own logs were never seen. If the owner's tests show another kind of timing error, ask for the run's `pipeline-logs.zip`.
+
+## Open items
+1. **The owner is going to test `v4-testing`** (a few runs from the branch) and will report. Expected feedback: whether ghost frames and stutters are gone; any new problem. Do not merge on your own.
+2. A GitHub token was pasted in the earlier chat and used for pushes. The owner should revoke it (GitHub > Settings > Developer settings > Fine-grained tokens) and give you a fresh one when needed. Remind once, briefly.
+3. Known problems of `main` (workflow v2) that are fixed only in a test branch:
+   - Hydrogen is tier 1 for labelling too, so its free quota (20 requests a day) is used up before the brain asks, and the plan falls to weaker models (run #58). Fix: `v3-testing`.
+   - The target-player filter removes "unsure" bus, tunnel and arrival clips; labels differ from run to run, so bus clips appear in one video and not in the next. Fix: `v3-testing`.
+   - Ghost frames and stutter cuts. Fix: `v4-testing`.
+4. Known and harmless: `tests.test_pipeline` has one failing test (beat snap needs `librosa`; the workflow renders with `--no-beats`). QA sometimes reports "clip boundary without a visible cut" (advisory).
+
+## The owner's real Gemini limits (AI Studio, Free tier, read from the owner's screen recording, 15 Dec 2026)
+See KNOWLEDGE.md. In short: Gemini 4 Hydrogen 5 requests/min, 250K tokens/min, **20 requests/day** (its 28-day peak was 26, over the limit); 3.8 Flash, 3.6 Flash and 3 Flash 5 / 250K / 20; 3.5 and 3.1 Flash Lite 15 / 250K / 500; 2.5 Flash Lite 10 / 250K / 20; Gemma 4 30 / 16K / 14,400; Gemini 2 Flash Lite 0.
+
+## What the owner usually asks for
+- "Look at these logs / this screenshot / this recording and tell me what went wrong" (then: cause, fix, ask approval).
+- "Make a change in branch X" (small, tested, one commit, records in docs).
+- "Explain what this does" (short).
+- "Update the claude folder" (UPDATE_PROTOCOL.md).
+
+## Where things are
+`claude/BLUEPRINT.md` (repo map), `docs/README.md` (all docs), `config/master_rendering_template.json` (the template), `docs/VERSION_HISTORY.md` (all change records), `docs/STATUS.md` (what was verified on real runs).

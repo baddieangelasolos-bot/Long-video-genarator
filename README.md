@@ -109,6 +109,7 @@ python -m unittest tests.test_pipeline   # renders real test videos; the beat-sn
 
 | File | About |
 |---|---|
+| [claude/START_HERE.md](claude/START_HERE.md) | the briefing for a new Claude chat: rules, handover, blueprint, access, update protocol |
 | [docs/README.md](docs/README.md) | index of every document (start here) |
 | [docs/RENDERING_TEMPLATE.md](docs/RENDERING_TEMPLATE.md) | the master rendering template: the rules, limits and pacing the brain and the renderer follow |
 | [docs/VERSION_HISTORY.md](docs/VERSION_HISTORY.md) | every version and change record (v3 to v5.2, workflow v2, today's state) |

@@ -1,0 +1,40 @@
+# Knowledge: lessons learned and facts to rely on
+
+## 1. The owner's real Gemini limits (AI Studio rate-limit page, Free tier, project of the owner, read from a screen recording on 15 Dec 2026)
+Per Google project; the daily limit resets at midnight Pacific time (14:00 Dhaka in winter, 13:00 in summer). Google does not publish these numbers per model, so never guess others.
+
+| Model | Requests/min | Tokens/min | Requests/day | 28-day peak seen |
+|---|---|---|---|---|
+| gemini-4-hydrogen | 5 | 250K | **20** | 4 RPM, 57K TPM, **26 per day (over the limit)** |
+| gemini-3.8-flash | 5 | 250K | 20 | 2 RPM, 25K TPM, 10 RPD |
+| gemini-3.6-flash | 5 | 250K | 20 | 3 RPM, 1.4K TPM, 8 RPD |
+| gemini-3-flash-preview ("Gemini 3 Flash") | 5 | 250K | 20 | - |
+| gemini-3.5-flash-lite | 15 | 250K | 500 | 11 RPM, 127K TPM, 92 RPD |
+| gemini-3.1-flash-lite | 15 | 250K | 500 | 5 RPM, 30K TPM, 35 RPD |
+| gemini-2.5-flash-lite | 10 | 250K | 20 | - |
+| gemma-4-31b-it / gemma-4-26b-a4b-it | 30 (26B not fully visible) | 16K | 14,400 | - |
+| Gemini 2 Flash, 2 Flash Lite, 3.1 Pro | 0 | 0 | 0 | not in the free tier |
+Gemini 2.5 Pro / 2.5 Flash / 1.5 models answer 404 ("no longer available") on this key.
+
+## 2. What went wrong before, and why (so you do not rediscover it)
+- **Plans written by the weakest model.** `main` uses Hydrogen as tier 1 for labelling as well, so its 20 requests a day are gone before the brain asks; the brain then falls down the chain (run #58 and the 14 Dec run were planned by `gemini-flash-lite-latest`, slot 17 of 17; in the 14 Dec run that meant 110 shots, 9 repairs and 55 warnings, against 48 shots and no repairs when Hydrogen planned an earlier run). Fix exists in `v3-testing` (Hydrogen reserved for the brain).
+- **Bus and tunnel clips missing in one video and present in the next.** Labelling is not deterministic: the same clip is `bus_arrival` in one run, `player_exit_bus_or_tunnel`, `after_match` or `celebration` in another. The target-player filter removes "unsure" player-exit and tunnel clips but keeps "unsure" bus-arrival clips. Fix in `v3-testing` (only "no" removes arrival clips).
+- **Ghost frames.** The cut detector sees hard cuts only (`pipeline/cutq.py`: a frame step above max(14, 3 x local median + 6)). A cross-dissolve changes the picture slowly and is invisible to it. The template says the reference edit has only hard cuts. Fix in `v4-testing`.
+- **Stutter.** Nothing stopped two neighbouring windows of one camera shot with a small skip in between (`E-OVERLAP` only rejects overlaps; the "same view twice" rule is a prompt line and a warning). Fix in `v4-testing`.
+- **The renderer is frame-exact.** It uses `-ss` before `-i` with re-encoding, so timing faults come from planning or cut detection, not from FFmpeg.
+- **Bus footage in the middle of a video** can happen when the labeller calls it `celebration`; a celebration in main is allowed only right after a goal.
+
+## 3. How to read a run (the owner sends `pipeline-logs.zip`, or screenshots of the run summary)
+Unzip. Files: `build.log`, `alerts.log`, `analysis/*.json`, `build/timeline.json`, `shots/*_rows.json`. Useful searches in `build.log`:
+`CATALOG {` (labelling result, router events), `TARGET PLAYER ONLY` (what the filter removed), `Brain models`, `produced a valid plan`, `answer rejected`, `-> quota`, `[router]` and `FALLBACK` (model failovers), `dissolve zone` (v4-testing only), `export preflight`. `build/timeline.json` > `_planner` tells which model planned (`model_used`, `slot`, every attempt with its HTTP code), `_report` is the footage and plan report. Compare catalogs between two runs with a small Python script (same source files give different labels).
+The footage is identical between runs when the sources' fingerprints in `analysis/src_info.json` match.
+
+## 4. How to read a screen recording or screenshot
+`ffprobe`, then extract frames with `ffmpeg` (`fps=1/3` for an overview; every frame for cuts); view contact sheets; find cuts and glitches with frame differences in Python (a cross-dissolve shows as a few frames of ghosting). `tesseract-ocr` (apt) reads on-screen tables. A phone video player shows the video position (`2:16 / 3:17`): map recording time to video time with it. Controls overlays and pauses in the recording are not video faults (check for frozen frames and overlay icons before blaming the video). Hedge when the recording does not prove the claim.
+
+## 5. Facts that save time
+- A run takes about 45 to 75 minutes (27 Nov: 47.7 min; run #58: 62 min). Labelling about 15 min, brain 1 to 5 min, render about 10 min.
+- A free Gemini quota day ends at midnight Pacific time; labelling, identify and the brain share one project quota.
+- The brain's answers must pass the template rules; only then is a video made. No valid plan = a `HALTED` mail, no video.
+- `master template` numbers worth remembering: main part clips 1.2 to 9 s, intro 1.1 to 4 s, outro 1.5 to 5 s (exact values: `docs/RENDERING_TEMPLATE.md`).
+- The Make bridge and the GitHub token cannot edit workflow files without the right scope; the owner edits them in the browser.

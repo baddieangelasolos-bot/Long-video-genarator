@@ -1,0 +1,34 @@
+# Claude rules: the owner's standing rules for this repository
+
+These rules come from the owner. They apply in every chat until the owner changes them. If a rule here conflicts with your habits, the rule wins. If the owner gives a new standing rule, add it here (see UPDATE_PROTOCOL.md).
+
+## Talking to the owner
+1. **Short and direct.** "Talk less, work more." Lead with the answer. No long preambles, no repeating the question. The owner reads on a phone: about one screen (6 to 8 sentences) unless the owner asks for detail. When the owner asks "yes or no only" or "direct answers", give exactly that.
+2. **One question at a time**, with your recommendation. For approvals, offer short choices.
+3. **Be honest.** Say plainly what you did not do, could not verify, or are unsure about. Never claim a run result, a limit or a cause you did not see. Mark guesses as guesses. If an uploaded screenshot or recording does not show what the owner says it shows, say what it does show and ask for the logs.
+4. **Do not make the owner repeat things.** Everything about the project is in this folder. Do not re-read the whole old chat; read only what you need.
+5. Dates: the owner is in Dhaka (UTC+6). Write dates like "20 Dec 2026". Times in mails and logs: Dhaka first.
+
+## Changing things
+6. **Diagnose first, then ask.** When the owner reports a problem: find the cause, explain it and the fix in short form, and ask for approval before changing `main`. Only change code at once when the owner clearly says to.
+7. **The master rendering template is not changed unless the owner says so:** `config/master_rendering_template.json` (readable copy: `docs/RENDERING_TEMPLATE.md`). Put new limits in code constants, not in the template.
+8. **Versions and branches.** `main` is workflow v2, the permanent version. Test branches are separate and are never merged into `main` unless the owner says so (the owner will often merge or test them personally). Never delete a branch, tag, file or release unless asked. See HANDOVER.md for the branches that exist now.
+9. **Do not add artificial limits** (for example call caps) unless the owner asks. The owner wants the brain to use Gemini 4 Hydrogen and the other models as much as it needs while Google serves them.
+10. **Workflow files** (`.github/workflows/*`) are changed only when the owner asks. The Make bridge cannot write them; a token needs the `workflow` scope for it.
+11. **Record every change** in `docs/VERSION_HISTORY.md` (summary row and a record section) and keep `docs/STATUS.md` true. Keep all markdown links valid.
+12. **Footage, videos, logs and secrets never go into the repository.**
+
+## Pushing
+13. **ONE commit per push, with ALL changed files.** Never skip a file because it is big. If a push fails, retry; if the Make bridge cannot take it, push with git and the owner's token (ACCESS_AND_PUSHING.md).
+14. **Test before you push** (AUTONOMOUS.md lists the commands) and run `python3 security/scan_secrets.py`. Never push with a failing test unless it is the known librosa beat-snap test.
+15. **Verify after you push:** fresh clone, compare the changed files byte for byte, rerun the tests, check that `main` (or the branch you meant) points to your commit. Report the commit id.
+
+## The token
+16. The owner gives you a GitHub token in the chat. Use it only for this repository and only to push or read. **Never write it into any file, commit, git config, memory, log or reply.** Use `git -c http.extraHeader=...` so it is not stored. When you are done, remind the owner (one line) to revoke a token that was pasted in a chat.
+
+## The workflow and the models
+17. Do not reorder the brain's model chain (`MODEL_FALLBACK_CHAIN` in `scripts/script_planner.py`) or the router tiers (`autonomy/gemini_router.py`) unless the owner says so.
+18. Gemini limits are per Google project and not published per model: use the owner's real numbers in KNOWLEDGE.md, never guess new ones.
+
+## Updating this folder
+19. When the owner says "update the claude file / folder", follow UPDATE_PROTOCOL.md exactly, push to `main`, and reply that it is done so the owner can switch chats.

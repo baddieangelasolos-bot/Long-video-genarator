@@ -20,6 +20,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | workflow v2, target player only | 1 Dec 2026 | only the target player's clips are used | **current** |
 | workflow v2 permanent | 14 Dec 2026 | owner decision: the current version stays; earlier versions are retired | **current** |
 | docs reorganised | 18 Dec 2026 | docs folder sorted, this history and the template page added, no code changed | - |
+| claude folder added | 20 Dec 2026 | `claude/` (rules, handover, autonomy, access, blueprint, knowledge, update protocol, rebuilding prompt, start prompts) and `CLAUDE.md`, so a new Claude chat can continue the work; no code changed | - |
 
 ## How to add a record
 
@@ -100,3 +101,9 @@ When something changes, add one row to the summary and one section below: the da
 - `docs/MASTER_TEMPLATE_GUIDE.md` became `docs/HOW_IT_WORKS.md` (architecture and usage); its version sections moved here word for word.
 - `STATUS.md` moved to `docs/STATUS.md`. Old and duplicate notes moved to `docs/archive/` (old render path rules, the outdated copies of the setup guide and the rules, the relay setup and the trigger rules).
 - No code, workflow or template file was changed.
+
+### Claude folder added (20 Dec 2026)
+- New: `claude/START_HERE.md`, `CLAUDE_RULES.md`, `HANDOVER.md`, `AUTONOMOUS.md`, `ACCESS_AND_PUSHING.md`, `BLUEPRINT.md`, `KNOWLEDGE.md`, `UPDATE_PROTOCOL.md`, `REBUILDING_PROMPT.md`, `START_PROMPT.md`, and a root `CLAUDE.md` that points to the folder.
+- Purpose: the owner gives a new chat the repository name and a GitHub token and says "read the claude folder"; the new Claude then has the rules, the state and the map. When the owner says "update the claude folder", Claude follows `claude/UPDATE_PROTOCOL.md`.
+- No code, workflow or template file was changed.
+
