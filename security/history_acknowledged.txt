@@ -8,3 +8,4 @@ bcf04c9
 e637ad5
 81f898a
 f52103a
+601fa57  # a no-reply address in a documentation example (harmless, not personal), removed in the next commit

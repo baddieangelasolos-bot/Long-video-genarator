@@ -12,7 +12,7 @@
 ## Pushing with git (preferred, any size)
 ```bash
 git clone -q https://github.com/baddieangelasolos-bot/Long-video-genarator.git && cd Long-video-genarator
-git config user.name "Claude" && git config user.email "noreply@anthropic.com"
+git config user.name "Claude"      # and set user.email to any no-reply address (never write a real e-mail address into a file: the secret scanner flags it)
 # ... make changes, run tests ...
 git add -A && git commit -q -m "one clear message"          # ONE commit with ALL changed files
 T='<the owner token>'
