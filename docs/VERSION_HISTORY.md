@@ -21,6 +21,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | workflow v2 permanent | 14 Dec 2026 | owner decision: the current version stays; earlier versions are retired | **current** |
 | docs reorganised | 18 Dec 2026 | docs folder sorted, this history and the template page added, no code changed | - |
 | claude folder added | 20 Dec 2026 | `claude/` (rules, handover, autonomy, access, blueprint, knowledge, update protocol, rebuilding prompt, start prompts) and `CLAUDE.md`, so a new Claude chat can continue the work; no code changed | - |
+| arrival clips stay on "unsure" | 22 Dec 2026 | bus, tunnel and dressing-room clips are no longer dropped when Gemini cannot confirm the target player (taken from `v3-testing`); only "no" removes them | **current** |
 
 ## How to add a record
 
@@ -107,3 +108,7 @@ When something changes, add one row to the summary and one section below: the da
 - Purpose: the owner gives a new chat the repository name and a GitHub token and says "read the claude folder"; the new Claude then has the rules, the state and the map. When the owner says "update the claude folder", Claude follows `claude/UPDATE_PROTOCOL.md`.
 - No code, workflow or template file was changed.
 
+### Arrival clips stay on "unsure" (22 Dec 2026)
+- Owner decision: take the outro part of the `v3-testing` change into `main`. The master template and outro numbers were already identical on both branches; the only outro-related difference was this filter.
+- `CONFIRM_TYPES` in `scripts/shot_events.py` no longer holds `player_exit_bus_or_tunnel` and `tunnel_entry`. They are now removed only when the target is "no" (another player). Goals, penalty goals, celebrations, faces, portraits and unclassified clips still need a "yes". `tunnel_entry` is an outro clip (the video ends on it), so the outro no longer loses it when Gemini cannot read a name or number.
+- Test: `tests/test_outro_tunnel.py` (2 tests). No template, workflow or other v3-testing change was taken.

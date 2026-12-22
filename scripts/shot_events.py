@@ -226,8 +226,8 @@ def counts(catalog: list[dict]) -> dict[str, int]:
 # --------------------------------------------------------------------------- #
 # Target player only (v2, 1 Dec 2026)
 # --------------------------------------------------------------------------- #
-CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait", "player_exit_bus_or_tunnel",
-                 "tunnel_entry", "unclassified"}      # used only when the target player is confirmed
+CONFIRM_TYPES = {"goal", "penalty_goal", "celebration", "face", "player_portrait",
+                 "unclassified"}      # used only when the target player is confirmed (bus / tunnel / dressing-room clips stay on "unsure")
 
 
 def target_filter(catalog: list[dict], template: dict, budgets: dict) -> tuple[list[dict], dict | None]:
