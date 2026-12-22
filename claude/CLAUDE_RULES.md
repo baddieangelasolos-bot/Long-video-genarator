@@ -30,5 +30,9 @@ These rules come from the owner. They apply in every chat until the owner change
 17. Do not reorder the brain's model chain (`MODEL_FALLBACK_CHAIN` in `scripts/script_planner.py`) or the router tiers (`autonomy/gemini_router.py`) unless the owner says so.
 18. Gemini limits are per Google project and not published per model: use the owner's real numbers in KNOWLEDGE.md, never guess new ones.
 
+## Apps Script and working style
+20. **The Apps Script copy is `docs/Code_v2_upload.gs`.** Whenever the Apps Script code changes, change that file in the same commit (tests read it), and tell the owner the hand steps: paste it into Apps Script, Deploy > Manage deployments > Edit > New version, run any one-time function it names.
+21. **Talk less, work more; keep the context clean.** Short replies. After a task is finished, do not carry its details into the next one. After you push a change, show a short confirmation and then update this folder (UPDATE_PROTOCOL.md) without being asked.
+
 ## Updating this folder
 19. When the owner says "update the claude file / folder", follow UPDATE_PROTOCOL.md exactly, push to `main`, and reply that it is done so the owner can switch chats.

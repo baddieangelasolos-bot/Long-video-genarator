@@ -249,6 +249,11 @@ def main():
     def verify_output():
         FPSOUT=int(json.load(open(PIPE+'/config.json')).get('fps',30)); j=ff(S['out']); st=j['streams'][0]; n,d=st['r_frame_rate'].split('/'); dur=float(j['format']['duration'])
         if (st['width'],st['height'])!=(1920,1080) or abs(float(n)/float(d)-FPSOUT)>0.01 or abs(dur-S['final_len'])>0.1: raise M.Halt(f'output spec violated protected goals: {st["width"]}x{st["height"]} {float(n)/float(d):.2f}fps {dur:.2f}s vs 1920x1080 30fps {S["final_len"]}s')
+    def end_screen():
+        import end_screen as ES
+        res=ES.apply(S['out'],S['player'],TPL,BUILD+'/end_screen'); m.log('end screen: '+res)
+        if res.startswith('skipped'): m.notices.append('End screen '+res)
+        else: S['end_screen']=res
     def export():
         e=HERE+'/drive_export.py'
         if not (os.path.exists(e) and os.environ.get('APPS_SCRIPT_URL')): m.notices.append('Drive export not configured: video kept as workflow artifact'); open(BUILD+'/export_failed','w').write('not configured'); return
@@ -259,12 +264,12 @@ def main():
     try:
         old=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('style',style,{'optional':True,'retries':1}),('style_ai',style_ai,{'optional':True,'retries':0}),('beat',beat,{'retries':1}),('scan',scan,{}),
                            ('plan',plan,{}),('edl',edl,{'retries':4}),('watermark',watermark,{'optional':True,'retries':1}),('cards',cards,{}),('grade',grade,{'optional':True,'retries':1}),
-                           ('render',render,{'retries':3}),('assemble',assemble,{}),('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('export',export,{'optional':True,'retries':0}))
+                           ('render',render,{'retries':3}),('assemble',assemble,{}),('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('export',export,{'optional':True,'retries':0}))
         master=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('scan',scan,{}),('plan',plan,{}),('master_plan',master_plan,{'retries':1}),('master_render',master_render,{'retries':1}),
-                           ('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('export',export,{'optional':True,'retries':0}))
+                           ('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('export',export,{'optional':True,'retries':0}))
         for name,fn,kw in (master if MASTER else old):
             m.stage(name,fn,**kw)
-        sty=S.get('style') or {}; extra=f"Video: {S['out']}\nSources: {len(S['srcs'])} | title: {S['player']} / {S['club'] or '-'} ({S['identity']}) | style: {sty.get('source','?')} - {str(sty.get('describe',''))[:160]}\n{S.get('report_text','')}\nPlayer: {S['player']} / {S['club']} | plan: {'known-good (reproduced)' if S['known'] else ('master template ('+S.get('planner','?')+')' if MASTER else 'AI/heuristic planner')} | final length {S['final_len']} s"
+        sty=S.get('style') or {}; extra=f"Video: {S['out']}\nSources: {len(S['srcs'])} | title: {S['player']} / {S['club'] or '-'} ({S['identity']}) | style: {sty.get('source','?')} - {str(sty.get('describe',''))[:160]}\n{S.get('report_text','')}\nPlayer: {S['player']} / {S['club']} | plan: {'known-good (reproduced)' if S['known'] else ('master template ('+S.get('planner','?')+')' if MASTER else 'AI/heuristic planner')} | final length {S['final_len']} s"+(f"\nEnd screen: {S['end_screen']}" if S.get('end_screen') else '')
         status='SUCCESS' if not m.unsolved else 'SUCCESS WITH WARNINGS'; m.notify('success',f'[Video pipeline] {status}',m.summary_text(status,extra))
         sg=m.suggest(extra=S.get('sug',[]))
         try:

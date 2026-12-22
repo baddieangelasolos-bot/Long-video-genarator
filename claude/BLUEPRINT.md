@@ -17,6 +17,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 | master_render | `scripts/render_video.py` | FFmpeg renders every clip frame-exactly (`-ss` before `-i`, re-encode), joins them, adds the music (limiter, fade) -> `build/<Player>_Highlights.mp4` |
 | qa | `pipeline/qa.py` | frame count, cut checks, audio level |
 | verify_output | `run_pipeline.py` | size, fps and length must match the plan |
+| end_screen (optional) | `autonomy/end_screen.py` | adds the player's end screen clip (Drive `End screen/<player>`, default folder for other players) after the music-timed video, outside the music time |
 | export | `autonomy/drive_export.py` | uploads to Drive `outputs` through the Apps Script |
 | after every run | `autonomy/email_logs.py` | mails `pipeline-logs.zip` (secrets removed) |
 
@@ -25,7 +26,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 |---|---|
 | `config/master_rendering_template.json` | **the owner's master rendering template** (rules, limits, schema, pacing, render settings). Changed only when the owner says so. |
 | `scripts/` | master path: `script_planner.py` (brain), `timeline_core.py` (rules, validate, repair), `plan_repair.py`, `comp_rules.py`, `brain_guard.py` (quota and error reading, halt mail), `classify_shots.py`, `shot_events.py` (moments, target-player filter), `catalog_tools.py`, `dup_scan.py`, `plan_report.py`, `label_health.py`, `offline_planner.py` (no-AI fallback), `render_video.py` |
-| `autonomy/` | runner side: `run_pipeline.py`, `mechanic.py` (self-healing), `gemini_router.py` (model tiers, cooldowns), `fetch_drive.py`, `drive_export.py`, `ai_director.py`, `email_logs.py`, `trigger_ingest.py`, `overrides.json` (optional player/club/number/shirt name), and old-path pieces (`ai_planner.py`, `apply_known_good.py`, `finalize.py`, `make_cards.py`, `goals.json`) |
+| `autonomy/` | runner side: `run_pipeline.py`, `mechanic.py` (self-healing), `gemini_router.py` (model tiers, cooldowns), `fetch_drive.py`, `end_screen.py`, `drive_export.py`, `ai_director.py`, `email_logs.py`, `trigger_ingest.py`, `overrides.json` (optional player/club/number/shirt name), and old-path pieces (`ai_planner.py`, `apply_known_good.py`, `finalize.py`, `make_cards.py`, `goals.json`) |
 | `pipeline/` | scanning and cutting (`fullscan.py`, `cutq.py`, `shots.py`, `shots2.py`), `qa.py`, and the old render path (`beatgrid.py`, `edl.py`, `render.py`, `assemble.py`, `grade_fit.py`, `measure_grade.py`, `watermark.py`, `analyze_reference.py`, `ai_router.py`, `style_profile.json`, `config.json`) used only with `MASTER_RENDER=0` |
 | `known_good/` | a stored plan for one old input set (old path only) |
 | `security/` | secret scanner (`scan_secrets.py`), report, allowlists, remediation |

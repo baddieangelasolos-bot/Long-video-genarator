@@ -20,6 +20,6 @@ The owner says this before moving to a new chat. Your job: make `claude/` true a
 7. **Reply to the owner in three lines:** "Claude folder updated (commit <id>). Changed: <one line>. You can switch to the new chat; use the start prompt." Then show the short start prompt from `START_PROMPT.md`.
 
 ## Do not
-- Do not update the folder on your own initiative, except to fix a wrong fact you notice (then say so).
+- Do not update the folder on your own initiative, except (a) to fix a wrong fact you notice (then say so) and (b) after every change you push to `main` (owner rule, 23 Dec 2026): then update it in the same commit and keep the reply to a short confirmation.
 - Do not invent state: if you did not verify a branch or a test, write "not verified".
 - Do not touch code, workflows or the template while updating the folder.

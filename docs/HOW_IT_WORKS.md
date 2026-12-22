@@ -35,8 +35,9 @@ Exit codes (both scripts): `0` ok, `2` setup/input error, `3` needs more source 
 ## How it runs in the normal "Run workflow" (wired into `autonomy/run_pipeline.py`)
 The master path is ON by default when `config/master_rendering_template.json` exists. `MASTER_RENDER=0` restores the old path.
 ```
-prepare > fetch > inventory > identify > scan > plan > master_plan > master_render > qa > verify_output > export
+prepare > fetch > inventory > identify > scan > plan > master_plan > master_render > qa > verify_output > end_screen > export
 ```
+- `end_screen` (optional): adds the player's end screen clip after the music-timed video, see `autonomy/end_screen.py` and [VERSION_HISTORY.md](VERSION_HISTORY.md).
 - `plan`: `shots.py` + `shots2.py` (cuts and contact sheets), then `classify_shots.py` (Gemini labels, repo router with real model ids).
 - `master_plan`: `script_planner.py --strict-brain` (brain chain, validated, no offline fallback). Exit 3 becomes a HALTED mail "NEEDS MORE SOURCE VIDEO"; exit 5 becomes a HALTED mail "Gemini brain unavailable - run again after <time>" (v4).
 - `master_render`: `render_video.py --no-beats`, writes `build/<Player>_Highlights.mp4` and `pipeline/edl.json` (for `qa.py`); config fps is set to 60.

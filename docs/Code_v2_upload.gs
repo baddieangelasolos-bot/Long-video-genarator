@@ -161,11 +161,37 @@ function listFolder_(rel) {
   }
   return out;
 }
+// End screens (23 Dec 2026): the folder 'End screen' next to 'resources' holds one subfolder per player (Ronaldo, Neymar, Messi,
+// Lamine Yamal, 'Default or other player'). The runner picks the subfolder of the video's player and adds its newest clip after the music.
+function endScreenRoot_() {
+  var it = ensureTree_().getFolders();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (String(f.getName()).trim().toLowerCase() === 'end screen') { return f; }
+  }
+  return null;
+}
+function listEndScreens_() {
+  var out = {}, base = endScreenRoot_();
+  if (!base) { return out; }
+  var subs = base.getFolders();
+  while (subs.hasNext()) {
+    var sub = subs.next(), files = [], it = sub.getFiles(), n = 0;
+    while (it.hasNext() && n < 50) {
+      var f = it.next(); n++;
+      var mime = String(f.getMimeType());
+      if (mime.indexOf('video/') !== 0) { continue; }
+      files.push({ id: f.getId(), name: f.getName(), size: f.getSize(), mime: mime, modified: f.getLastUpdated().getTime() });
+    }
+    out[String(sub.getName()).trim()] = files;
+  }
+  return out;
+}
 function listSources_() {
-  return { ok: true, video: listFolder_('resources/source video'), audio: listFolder_('resources/audio file'), reference: listFolder_('resources/reference videos') };
+  return { ok: true, video: listFolder_('resources/source video'), audio: listFolder_('resources/audio file'), reference: listFolder_('resources/reference videos'), endscreen: listEndScreens_() };
 }
 function testListSources() { Logger.log(JSON.stringify(listSources_(), null, 1)); }
-// RUN THIS ONCE from the editor (it asks for your permission): lets the runner DOWNLOAD the three resource folders by link.
+// RUN THIS ONCE from the editor (it asks for your permission): lets the runner DOWNLOAD the three resource folders and the End screen folder by link.
 // "Anyone with the link can view" on these three folders only. Files you add later inherit it. outputs/ is never shared.
 function shareResourceFolders() {
   var rels = ['resources/source video', 'resources/audio file', 'resources/reference videos'];
@@ -173,6 +199,16 @@ function shareResourceFolders() {
     folderAt_(rels[i]).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     Logger.log('shared by link (view only): ' + rels[i]);
   }
+  var es = endScreenRoot_();      // the 'End screen' folder and its player subfolders (view only)
+  if (es) {
+    es.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var subs = es.getFolders();
+    while (subs.hasNext()) {
+      var sub = subs.next();
+      sub.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      Logger.log('shared by link (view only): End screen/' + sub.getName());
+    }
+  } else { Logger.log('no End screen folder found next to resources: end screens will be skipped'); }
 }
 
 // ---------- web app ----------
