@@ -10,8 +10,9 @@ My task: <what you want, or "wait for my instructions">
 
 ## 2. Before leaving a chat
 ```
-Update the claude folder now (follow claude/UPDATE_PROTOCOL.md) and tell me when it is done.
+I want to migrate.
 ```
+(or "Update the claude folder now"). The old chat updates `CLAUDE.md` and the other files (claude/UPDATE_PROTOCOL.md), pushes, replies "Done" and shows prompt 1.
 
 ## 3. If the new chat did not read the folder
 ```

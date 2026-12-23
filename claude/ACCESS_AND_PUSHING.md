@@ -29,6 +29,14 @@ Pipe push output through `sed "s/$T/***/g"` if you show it. Check `git remote -v
 - Size: the direct tool carried a 107 KB batch in one call. Through `scenario_run`, a 58 KB batch failed twice ("The connector's server returned an error") while a tiny call worked. For big pushes use git.
 - The bridge token cannot write `.github/workflows/*`.
 
+## Apps Script deploy workflow (start and check it yourself)
+```
+curl -s -X POST -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/baddieangelasolos-bot/Long-video-genarator/actions/workflows/deploy_apps_script.yml/dispatches -d '{"ref":"main"}'   # 204 = started
+curl -s -H "Authorization: Bearer $T" "https://api.github.com/repos/baddieangelasolos-bot/Long-video-genarator/actions/workflows/deploy_apps_script.yml/runs?per_page=1"
+```
+Read `status` and `conclusion` of the newest run (wait about 60 s). The token (`$T`) must have Actions read and write; never print it.
+
 ## Verify every push
 ```bash
 git ls-remote https://github.com/baddieangelasolos-bot/Long-video-genarator refs/heads/<branch>     # your commit id

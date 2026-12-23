@@ -1,3 +1,11 @@
 # For Claude: read the `claude/` folder
 
 This repository has a complete briefing for Claude in the folder [`claude/`](claude/). Start with [`claude/START_HERE.md`](claude/START_HERE.md) and follow it. The owner's standing rules are in [`claude/CLAUDE_RULES.md`](claude/CLAUDE_RULES.md).
+
+## Rules you must not miss (full list: `claude/CLAUDE_RULES.md`)
+- Talk less, work more. Short replies. Keep the context clean: after a task is done, forget its details.
+- **Apps Script**: the only copy is `apps-script/Code.gs`. Whenever you change it, push to `main` and **run the workflow "Deploy to Google Apps Script" yourself** (a push touching `apps-script/` starts it; check the run succeeded, otherwise start it by hand with the API call in `claude/ACCESS_AND_PUSHING.md`). Tell the owner the result in one line.
+- After you push a change to `main`, update the `claude/` folder in the same commit and reply with a short confirmation.
+- **Migration**: when the owner says he wants to migrate to a new chat, update `CLAUDE.md` and every other file in the repo that needs it (`claude/UPDATE_PROTOCOL.md`), push, and reply "Done" followed by the short start prompt (`claude/START_PROMPT.md`, prompt 1).
+- Never write a token or secret into any file, commit, log or reply.
+

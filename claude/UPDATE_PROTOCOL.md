@@ -1,4 +1,4 @@
-# Update protocol: when the owner says "update the claude file" (or folder)
+# Update protocol: when the owner says "update the claude file" (or folder) or that he wants to migrate
 
 The owner says this before moving to a new chat. Your job: make `claude/` true and complete for the next Claude, push it, and tell the owner it is done.
 
@@ -17,7 +17,7 @@ The owner says this before moving to a new chat. Your job: make `claude/` true a
 4. **Never write the token** or any secret. Run `python3 security/scan_secrets.py` (must say CLEAN). Check that every markdown link in `claude/` and `docs/` resolves.
 5. **Record it:** add one line to the summary table and a short record in `docs/VERSION_HISTORY.md` ("claude folder updated, date, what changed").
 6. **Push once** to `main` (all changed files, one commit, message "Claude folder updated: <what changed>"), even if you were working on a test branch (the folder lives on `main`). Verify in a fresh clone.
-7. **Reply to the owner in three lines:** "Claude folder updated (commit <id>). Changed: <one line>. You can switch to the new chat; use the start prompt." Then show the short start prompt from `START_PROMPT.md`.
+7. **Reply to the owner**: start with "Done", then (three lines at most) "Claude folder updated (commit <id>). Changed: <one line>. You can switch to the new chat." Then show the short start prompt from `START_PROMPT.md` (prompt 1). Also update the root `CLAUDE.md` when a rule in it changed (it must match `CLAUDE_RULES.md`).
 
 ## Do not
 - Do not update the folder on your own initiative, except (a) to fix a wrong fact you notice (then say so) and (b) after every change you push to `main` (owner rule, 23 Dec 2026): then update it in the same commit and keep the reply to a short confirmation.
