@@ -14,7 +14,7 @@ Repo: baddieangelasolos-bot/Long-video-genarator, default branch `main`.
 - `main` holds workflow v2, the permanent version (since 14 Dec 2026). See README.
 
 ## 2. Apps Script (status mails + Drive export)
-1. script.google.com > New project > delete the sample > paste docs/Code_v2_upload.gs > Save.
+1. script.google.com > New project > delete the sample > paste apps-script/Code.gs > Save.
 2. Run `initialSetup` (grant permission: Advanced > Go to project). Copy WEBHOOK_TOKEN from View > Execution log.
 3. Optional: pin the export folder: run `setOutputsFolder('<YOUR_DRIVE_FOLDER_ID>')` (edit the id in the call, run once). `showOutputsFolder` confirms.
 4. Deploy > New deployment > Web app > Execute as: Me; Who has access: Anyone > copy the /exec URL.
@@ -83,3 +83,14 @@ Old render path only: approved plans can be added to known_good/ (a plan only re
 - Public repos have free standard Actions minutes; private repos have a monthly allowance (check your plan). A full run is long on the standard runner.
 - Drive limits downloads of much-downloaded files; re-run later if the fetch fails.
 - Delete tokens when finished.
+
+## Apps Script auto-deploy (23 Dec 2026)
+`apps-script/Code.gs` is the only copy of the Apps Script code. A push to `main` that changes `apps-script/` runs the workflow `Deploy to Google Apps Script` (or run it by hand: Actions > Deploy to Google Apps Script > Run workflow). It tests the code, pushes it with clasp to the project "Long video genarator" and moves the web app deployment to the new code: same `/exec` URL, same token, nothing pasted by hand.
+One-time setup (same as the youtube-shorts-workflow repo):
+1. Apps Script API on: https://script.google.com/home/usersettings > Google Apps Script API > On.
+2. Script ID: open the project > Project Settings (gear) > IDs > Script ID > copy.
+3. Clasp login: on a computer or Termux run `npx @google/clasp login` (same Google account as the project), then copy the whole content of `~/.clasprc.json`. (The same value as the secret `CLASPRC_JSON` of the youtube-shorts repo works; GitHub never shows a secret again, so copy it from the file.)
+4. GitHub repo Long-video-genarator > Settings > Secrets and variables > Actions > New repository secret: `CLASPRC_JSON` = the file content, `SCRIPT_ID` = the Script ID. Optional `DEPLOYMENT_ID` (Deploy > Manage deployments > the web app's Deployment ID): only needed when the project has more than one versioned deployment.
+5. Run the workflow once. The first run also brings the end screen code (and `shareResourceFolders`) into the project; run `shareResourceFolders` once in the editor afterwards.
+The workflow keeps the project's own `appsscript.json` (scopes, web app settings): it pulls it before pushing. A broken script is not deployed: the tests run first. Revoke nothing: no secret is ever written to the repo.
+

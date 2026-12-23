@@ -31,7 +31,7 @@ These rules come from the owner. They apply in every chat until the owner change
 18. Gemini limits are per Google project and not published per model: use the owner's real numbers in KNOWLEDGE.md, never guess new ones.
 
 ## Apps Script and working style
-20. **The Apps Script copy is `docs/Code_v2_upload.gs`.** Whenever the Apps Script code changes, change that file in the same commit (tests read it), and tell the owner the hand steps: paste it into Apps Script, Deploy > Manage deployments > Edit > New version, run any one-time function it names.
+20. **The Apps Script copy is `apps-script/Code.gs`.** Whenever the Apps Script code changes, change only that file, in the same commit as the rest (tests read it). A push to `main` that touches `apps-script/` runs the workflow `Deploy to Google Apps Script`, which updates the real project and its web app deployment (secrets CLASPRC_JSON, SCRIPT_ID, optional DEPLOYMENT_ID). If it fails or the secrets are missing, tell the owner the exact manual steps (SETUP_GUIDE.md, Apps Script auto-deploy).
 21. **Talk less, work more; keep the context clean.** Short replies. After a task is finished, do not carry its details into the next one. After you push a change, show a short confirmation and then update this folder (UPDATE_PROTOCOL.md) without being asked.
 
 ## Updating this folder

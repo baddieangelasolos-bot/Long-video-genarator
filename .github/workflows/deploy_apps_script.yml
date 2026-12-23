@@ -1,0 +1,61 @@
+name: Deploy to Google Apps Script
+# Updates the Google Apps Script project of the Long Video Generator from apps-script/Code.gs and moves the web app
+# deployment (the /exec URL the runner calls) to the new code. Needs the repository secrets CLASPRC_JSON and SCRIPT_ID
+# (optional: DEPLOYMENT_ID). Setup: docs/SETUP_GUIDE.md, section "Apps Script auto-deploy".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - '.github/workflows/deploy_apps_script.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-apps-script
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test the Apps Script code first
+        run: |
+          node tests/test_gs_v2.js
+          node tests/test_gs_list.js
+          node tests/test_gs_endscreen.js
+      - run: npm install -g @google/clasp
+      - name: Check the secrets
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::error::Add the repository secrets CLASPRC_JSON and SCRIPT_ID (see docs/SETUP_GUIDE.md, Apps Script auto-deploy)."
+            exit 1
+          fi
+      - name: Push the code to the Apps Script project
+        working-directory: apps-script
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":".","fileExtension":"gs"}' "$SCRIPT_ID" > .clasp.json
+          cp Code.gs /tmp/Code.gs
+          clasp pull                      # keeps the project's own appsscript.json (scopes, web app settings)
+          cp /tmp/Code.gs Code.gs
+          clasp push --force
+      - name: Move the web app deployment to the new code
+        working-directory: apps-script
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          clasp deployments | tee /tmp/deployments.txt
+          ID=$(python3 pick_deployment.py < /tmp/deployments.txt) || { echo "::error::$(python3 pick_deployment.py < /tmp/deployments.txt 2>&1 || true)"; exit 1; }
+          clasp deploy --deploymentId "$ID" --description "auto-deploy ${GITHUB_SHA::7}"
+          echo "Web app deployment updated: $ID"

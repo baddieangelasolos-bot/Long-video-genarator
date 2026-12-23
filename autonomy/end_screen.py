@@ -134,7 +134,7 @@ def apply(final: str, player: str, template: str, workdir: str, listing: dict | 
         import drive_export as DE
         r = DE.call("list_sources")
         if "endscreen" not in r:
-            return "skipped: Apps Script has no end screen support yet (paste the new docs/Code_v2_upload.gs and deploy a new version)"
+            return "skipped: Apps Script has no end screen support yet (run the workflow 'Deploy to Google Apps Script' so apps-script/Code.gs reaches the project)"
         listing = r["endscreen"]
     if not listing:
         return "skipped: no 'End screen' folder found next to 'resources' in Drive"

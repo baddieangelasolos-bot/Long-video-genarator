@@ -8,7 +8,7 @@
 | set the workflow up (Apps Script, secrets, Drive folders) and read the mails | [SETUP_GUIDE.md](SETUP_GUIDE.md) |
 | see what works today and what is still open | [STATUS.md](STATUS.md) |
 | push code changes through the Make bridge | [BRIDGE_BATCH.md](BRIDGE_BATCH.md) |
-| find the Apps Script that receives the status mails and uploads the video | [Code_v2_upload.gs](Code_v2_upload.gs) |
+| find the Apps Script that receives the status mails and uploads the video | [apps-script/Code.gs](../apps-script/Code.gs) |
 | read old notes | [archive/](archive/) |
 | brief a new Claude chat on this project | [../claude/START_HERE.md](../claude/START_HERE.md) |
 
@@ -24,7 +24,7 @@ docs/
   SETUP_GUIDE.md          setup and mails
   STATUS.md               state and open items
   BRIDGE_BATCH.md         pushing changes through Make
-  Code_v2_upload.gs       Apps Script (kept here: the tests read this path)
+  ../apps-script/Code.gs    Apps Script (the one copy, deployed by the workflow Deploy to Google Apps Script)
   archive/                old notes kept for history, not used any more
 ```
 

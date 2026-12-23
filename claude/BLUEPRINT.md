@@ -30,9 +30,10 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 | `pipeline/` | scanning and cutting (`fullscan.py`, `cutq.py`, `shots.py`, `shots2.py`), `qa.py`, and the old render path (`beatgrid.py`, `edl.py`, `render.py`, `assemble.py`, `grade_fit.py`, `measure_grade.py`, `watermark.py`, `analyze_reference.py`, `ai_router.py`, `style_profile.json`, `config.json`) used only with `MASTER_RENDER=0` |
 | `known_good/` | a stored plan for one old input set (old path only) |
 | `security/` | secret scanner (`scan_secrets.py`), report, allowlists, remediation |
-| `.github/workflows/` | `ingest_drive.yml` (the video), `security-guard.yml` (scan on push and weekly), `security-remediate.yml` (owner-only clean-up), `claude-control.yml` (owner-only file commands for automation) |
+| `.github/workflows/` | `ingest_drive.yml` (the video), `deploy_apps_script.yml` (Apps Script auto-deploy), `security-guard.yml` (scan on push and weekly), `security-remediate.yml` (owner-only clean-up), `claude-control.yml` (owner-only file commands for automation) |
 | `tests/` | unit and end-to-end tests; Gemini is mocked |
-| `docs/` | all documents (`docs/README.md`); `docs/Code_v2_upload.gs` is the Apps Script (tests read this path) |
+| `docs/` | all documents (`docs/README.md`) |
+| `apps-script/` | `Code.gs` = the one copy of the Google Apps Script (tests read it); `pick_deployment.py`; a push that changes it runs the workflow `Deploy to Google Apps Script` (clasp) which updates the real project |
 | `claude/` | this briefing for Claude |
 
 ## 3. Data that moves between stages

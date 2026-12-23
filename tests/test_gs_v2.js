@@ -6,7 +6,7 @@ const ctx={Logger:{log(){}},PropertiesService:{getScriptProperties:()=>({getProp
  ContentService:{createTextOutput:t=>({t,setMimeType(){return this}}),MimeType:{JSON:1}},ScriptApp:{getOAuthToken:()=>'OAUTH'},Utilities:{getUuid:()=>'1234-5678'},
  UrlFetchApp:{fetch:(u,o)=>{fetchArgs=[u,o];return fetchResp}},
  DriveApp:{getFileById:id=>{const f=files[id]; if(!f)throw new Error('nf'); return {getParents:()=>{let i=0;return{hasNext:()=>i<f.parents.length,next:()=>({getId:()=>f.parents[i++]})}},getSize:()=>f.size,getUrl:()=>'https://drive/'+id,getName:()=>'v.mp4'}}}};
-vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname+'/../docs/Code_v2_upload.gs','utf8'),ctx);
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/Code.gs','utf8'),ctx);
 const post=o=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify(o)}}).t);
 const resp=(code,loc)=>({getResponseCode:()=>code,getAllHeaders:()=>loc?{Location:loc}:{},getContentText:()=>'err'});
 fetchResp=resp(200,'https://www.googleapis.com/upload/drive/v3/files?upload_id=abc');

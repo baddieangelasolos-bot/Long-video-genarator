@@ -1,13 +1,13 @@
 const vm=require('vm'),fs=require('fs'); let pass=0,tot=0; const chk=(n,c)=>{tot++; if(c)pass++; console.log((c?'PASS ':'FAIL ')+n)};
 const TOKEN='a'.repeat(64); const props={WEBHOOK_TOKEN:TOKEN,OUTPUTS_ID:'OUT1'}; const shared=[];
-const mk=(name,kids,files)=>{const o={name,kids:{},files:files||[],getFoldersByName:n=>{const k=o.kids[n];let d=!!k;return{hasNext:()=>d,next:()=>{d=false;return k}}},createFolder:n=>{o.kids[n]=mk(n);return o.kids[n]},getId:()=>'id_'+name,getUrl:()=>'u',
+const mk=(name,kids,files)=>{const o={name,getName:()=>name,kids:{},files:files||[],getFolders:()=>{const a=Object.values(o.kids);let i=0;return{hasNext:()=>i<a.length,next:()=>a[i++]}},getFoldersByName:n=>{const k=o.kids[n];let d=!!k;return{hasNext:()=>d,next:()=>{d=false;return k}}},createFolder:n=>{o.kids[n]=mk(n);return o.kids[n]},getId:()=>'id_'+name,getUrl:()=>'u',
  getFiles:()=>{let i=0;return{hasNext:()=>i<o.files.length,next:()=>o.files[i++]}},setSharing:(a,p)=>shared.push([name,a,p])};return o};
 const F=(name,size,mime)=>({getId:()=>'F_'+name,getName:()=>name,getSize:()=>size,getMimeType:()=>mime,getLastUpdated:()=>({getTime:()=>1700000000000}),getSharingAccess:()=>'ANYONE_WITH_LINK'});
 const root=mk('root'); const my={};
 const ctx={Logger:{log(){}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},MailApp:{sendEmail(){}},Session:{getEffectiveUser:()=>({getEmail:()=>'me@x.com'})},
  CacheService:{getScriptCache:()=>({get:()=>null,put(){}})},ContentService:{createTextOutput:t=>({t,setMimeType(){return this}}),MimeType:{JSON:1}},ScriptApp:{getOAuthToken:()=>'T'},Utilities:{getUuid:()=>'1234-5678'},UrlFetchApp:{},
  DriveApp:{getRootFolder:()=>root,Access:{ANYONE_WITH_LINK:'AWL'},Permission:{VIEW:'VIEW'}}};
-vm.createContext(ctx); vm.runInContext(fs.readFileSync('docs/Code_v2_upload.gs','utf8'),ctx);
+vm.createContext(ctx); vm.runInContext(fs.readFileSync('apps-script/Code.gs','utf8'),ctx);
 const post=o=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify(o)}}).t);
 // build the tree through the script's own helper, then add files
 ctx.folderAt_('resources/source video').files.push(F('mbappe goal.mp4',123456,'video/mp4'),F('notes',5,'application/vnd.google-apps.document'),F('clip2.mov',999,'video/quicktime'));

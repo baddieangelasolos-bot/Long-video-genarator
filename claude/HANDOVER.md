@@ -21,7 +21,9 @@ The owner's screen recording of the run #58 video showed (1) ghost frames at abo
 
 ## Done on `main` since 20 Dec (owner decisions)
 - 22 Dec: bus, tunnel and dressing-room clips stay when the target player is "unsure" (the outro part of `v3-testing`; only "no" removes them). `v3-testing` itself is unchanged and still not to be merged.
-- 23 Dec: **end screen**: the player's clip from the Drive folder `End screen` (subfolders Ronaldo, Neymar, Messi, Lamine Yamal, `Default or other player`) is added after the music-timed video. Stage `end_screen`, `autonomy/end_screen.py`. **Owner hand steps still open**: paste the new `docs/Code_v2_upload.gs` into Apps Script, deploy a new version, run `shareResourceFolders` once. Not run for real yet; the first real run's log line `end screen:` shows the result.
+- 23 Dec: **end screen**: the player's clip from the Drive folder `End screen` (subfolders Ronaldo, Neymar, Messi, Lamine Yamal, `Default or other player`) is added after the music-timed video. Stage `end_screen`, `autonomy/end_screen.py`. **Owner hand steps still open**: add the secrets `CLASPRC_JSON` and `SCRIPT_ID` (SETUP_GUIDE.md, Apps Script auto-deploy), run the workflow `Deploy to Google Apps Script` once (it brings `apps-script/Code.gs` into the project), then run `shareResourceFolders` once in the editor. Not run for real yet; the first real run's log line `end screen:` shows the result.
+
+- 23 Dec: **Apps Script auto-deploy**: `apps-script/Code.gs` (moved from `docs/Code_v2_upload.gs`) is deployed to the real Apps Script project by the workflow `Deploy to Google Apps Script` (clasp, like the youtube-shorts-workflow repo). Not run for real until the owner adds the secrets.
 
 ## Open items
 1. **The owner is going to test `v4-testing`** (a few runs from the branch) and will report. Expected feedback: whether ghost frames and stutters are gone; any new problem. Do not merge on your own.

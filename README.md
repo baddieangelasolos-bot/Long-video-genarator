@@ -75,7 +75,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 | Repository secret | Needed for |
 |---|---|
 | `GEMINI_API_KEY` | labelling and the brain (required) |
-| `APPS_SCRIPT_URL`, `WEBHOOK_TOKEN` | status mails and the Drive upload ([docs/Code_v2_upload.gs](docs/Code_v2_upload.gs), deployed as a web app) |
+| `APPS_SCRIPT_URL`, `WEBHOOK_TOKEN` | status mails and the Drive upload ([apps-script/Code.gs](apps-script/Code.gs), deployed as a web app) |
 | `MAIL_USER`, `MAIL_APP_PASSWORD`, `MAIL_TO` | the log mail after every run (Gmail app password) |
 | `BUILTIN_FILES_JSON` | optional fixed file list (only with `USE_BUILTIN_FILES=1`) |
 

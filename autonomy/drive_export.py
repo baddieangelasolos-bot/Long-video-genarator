@@ -60,7 +60,7 @@ def ping():
     if not j.get('pong'):
         log('ping refused:',j.get('error'),('| The Apps Script URL works but the WEBHOOK_TOKEN GitHub secret does not match the token in Apps Script (Project Settings > Script Properties > WEBHOOK_TOKEN). Copy ONLY the token value, no spaces, no label.' if j.get('error')=='unauthorized' else '')); return 1
     i=call('upload_init',name='preflight_check.mp4',size=1)
-    if not i.get('ok'): log('deployment is answering but cannot start a Drive upload:',i.get('error'),'- paste Code_v2_upload.gs, then Deploy > Manage deployments > Edit > New version, and re-authorise'); return 1
+    if not i.get('ok'): log('deployment is answering but cannot start a Drive upload:',i.get('error'),'- paste apps-script/Code.gs, then Deploy > Manage deployments > Edit > New version, and re-authorise'); return 1
     if not host_ok(str(i.get('session',''))): log('session host unexpected'); return 1
     log('PREFLIGHT OK: URL, token, deployment version and Drive access all work'); return 0
 def main():
