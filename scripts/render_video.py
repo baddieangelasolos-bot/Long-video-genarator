@@ -199,15 +199,26 @@ def run_ffmpeg(cmd: list[str], what: str) -> None:
 
 
 def render_clip(idx: int, shot: dict, frames: int, src_path: Path,
-                punch: bool, spec: dict, workdir: Path) -> Path:
-    """Render one clip. Exactly `frames` frames are written (-frames:v), so timing is frame-exact."""
+                punch: bool, spec: dict, workdir: Path, watermark: dict | None = None) -> Path:
+    """Render one clip. Exactly `frames` frames are written (-frames:v), so timing is frame-exact.
+    `watermark` (26 Dec 2026, optional): {'png': path, ...regions} from autonomy/watermark_overlay.py; blended onto the finished
+    frame inside small regions only (the letterbox, timing and every other pixel are unchanged)."""
     out = workdir / f"clip_{idx:04d}.ts"
     dur = frames / FPS
     speed = shot["speed_multiplier"]
     vf = build_vf(spec, dur, speed, punch)
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-           "-ss", f"{shot['trim_start']:.4f}", "-t", f"{dur * speed + 0.5:.4f}",  # +0.5 s: decoder head-room
-           "-i", str(src_path), "-vf", vf, "-frames:v", str(frames), *video_args(spec),
+    ins = ["-ss", f"{shot['trim_start']:.4f}", "-t", f"{dur * speed + 0.5:.4f}",  # +0.5 s: decoder head-room
+           "-i", str(src_path)]
+    if watermark:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "autonomy"))
+        import watermark_overlay as WO
+        graph = f"[0:v]{vf}[base0];" + WO.blend_filter(watermark, base="base0", wm="wm0", out="vout")
+        graph = f"[1:v]null[wm0];" + graph
+        ins += ["-loop", "1", "-framerate", str(FPS), "-i", watermark["png"]]
+        flt = ["-filter_complex", graph, "-map", "[vout]"]
+    else:
+        flt = ["-vf", vf]
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *ins, *flt, "-frames:v", str(frames), *video_args(spec),
            "-f", "mpegts", str(out)]
     run_ffmpeg(cmd, f"rendering {shot['shot_id']} ({shot['source_video_file']} @ {shot['trim_start']}s)")
     return out
@@ -280,6 +291,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--edl-out", default=None,
                     help="write [{id, sec, frames}] of the rendered edit (the old pipeline's qa.py reads this format)")
     ap.add_argument("--no-letterbox", action="store_true", help="override the template: full-frame 16:9")
+    ap.add_argument("--watermark", default=None,
+                    help="watermark_blend.png made by autonomy/watermark_overlay.py (its .json sits next to it); blended on every clip")
     ap.add_argument("-v", "--verbose", action="store_true")
     return ap.parse_args(argv)
 
@@ -355,13 +368,18 @@ def main(argv: list[str] | None = None) -> int:
     log.info("Rendering %d clips, %d frames (%.2fs) at %d fps, letterbox=%s",
              len(shots), total_frames, total_frames / FPS, FPS, spec["letterbox"]["enabled"])
 
+    wm = None
+    if args.watermark:
+        wm = json.load(open(os.path.splitext(args.watermark)[0] + ".json"))
+        wm["png"] = str(Path(args.watermark).resolve())
+        log.info("Watermark on every clip: %d region(s), Overlay blend %d%%", len(wm["regions"]), round(wm["opacity"] * 100))
     try:
         segs: dict[int, Path] = {}
         # a zoom_punch_cut on shot i+1 puts the push-in on the TAIL of shot i
         punch_tail = {i for i in range(len(shots) - 1) if shots[i + 1]["transition"] == "zoom_punch_cut"}
         with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
             futs = {pool.submit(render_clip, i, s, frames[i], Path(args.sources_dir) / os.path.basename(s["source_video_file"]),
-                                i in punch_tail, spec, workdir): i
+                                i in punch_tail, spec, workdir, wm): i
                     for i, s in enumerate(shots)}
             for n, fut in enumerate(as_completed(futs), 1):
                 i = futs[fut]

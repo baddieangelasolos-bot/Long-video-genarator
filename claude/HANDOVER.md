@@ -25,6 +25,8 @@ The owner's screen recording of the run #58 video showed (1) ghost frames at abo
 
 - 23 Dec: **Apps Script auto-deploy**: `apps-script/Code.gs` (moved from `docs/Code_v2_upload.gs`) is deployed to the real Apps Script project by the workflow `Deploy to Google Apps Script` (clasp, like the youtube-shorts-workflow repo). The owner added the secrets (CLASPRC_JSON, SCRIPT_ID) on 23 Dec and the workflow ran for real: success (run 51271844884, started by hand with the API), so the Apps Script project now holds the end screen code. The owner said all hand steps were done.
 
+- 26 Dec: **watermark**: the owner's green-screen image in the Drive folder `Watermark` is keyed (CapCut: chroma key 50/50/0/100) and blended (Overlay, 70 percent) on every clip, not on the end screen (stage `watermark_prep`, `autonomy/watermark_overlay.py`, `render_video.py --watermark`). Apps Script updated (deployed by the workflow). Not run on a real video; check the log line `watermark:` and the owner's judgement of the look; thresholds `KEY_LO/KEY_HI` in `watermark_overlay.py` are the knobs.
+
 ## Open items
 1. **The owner is going to test `v4-testing`** (a few runs from the branch) and will report. Expected feedback: whether ghost frames and stutters are gone; any new problem. Do not merge on your own.
 2. A GitHub token was pasted in the earlier chat and used for pushes. The owner should revoke it (GitHub > Settings > Developer settings > Fine-grained tokens) and give you a fresh one when needed. Remind once, briefly.

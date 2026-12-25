@@ -35,11 +35,12 @@ Exit codes (both scripts): `0` ok, `2` setup/input error, `3` needs more source 
 ## How it runs in the normal "Run workflow" (wired into `autonomy/run_pipeline.py`)
 The master path is ON by default when `config/master_rendering_template.json` exists. `MASTER_RENDER=0` restores the old path.
 ```
-prepare > fetch > inventory > identify > scan > plan > master_plan > master_render > qa > verify_output > end_screen > export
+prepare > fetch > inventory > identify > scan > plan > master_plan > watermark_prep > master_render > qa > verify_output > end_screen > export
 ```
 - `end_screen` (optional): adds the player's end screen clip after the music-timed video, see `autonomy/end_screen.py` and [VERSION_HISTORY.md](VERSION_HISTORY.md).
 - `plan`: `shots.py` + `shots2.py` (cuts and contact sheets), then `classify_shots.py` (Gemini labels, repo router with real model ids).
 - `master_plan`: `script_planner.py --strict-brain` (brain chain, validated, no offline fallback). Exit 3 becomes a HALTED mail "NEEDS MORE SOURCE VIDEO"; exit 5 becomes a HALTED mail "Gemini brain unavailable - run again after <time>" (v4).
+- `watermark_prep` (optional): downloads and keys the green-screen watermark image of the Drive folder `Watermark` (`autonomy/watermark_overlay.py`); `master_render` then blends it on every clip (Overlay 70 percent). Missing image = no watermark and a notice.
 - `master_render`: `render_video.py --no-beats`, writes `build/<Player>_Highlights.mp4` and `pipeline/edl.json` (for `qa.py`); config fps is set to 60.
 - Skipped in master mode: beat grid, style, style_ai, known-good replay, edl, watermark, cards, grade, old render, assemble.
 - The old `_guard` min-clip / wide-share checks are replaced by the template validator (the owner template allows a 0.6 s opener).

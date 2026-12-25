@@ -193,11 +193,17 @@ def main():
             if time.time()-t0>timeout: p.kill(); raise M.StageFail('render timed out','\n'.join(tail),124)
         rc=p.wait()
         if rc!=0: raise M.StageFail(f'render_video.py exited {rc}','\n'.join(tail),rc)
+    def watermark_prep():
+        import watermark_overlay as WO
+        d=BUILD+'/watermark'; shutil.rmtree(d,ignore_errors=True)
+        res=WO.apply(d); m.log('watermark: '+res)
+        if res.startswith('skipped'): m.notices.append('WATERMARK '+res+': the video is rendered WITHOUT a watermark')
+        else: S['watermark']=res
     def master_render():
         spec=json.load(open(TPL))['render_spec']; fps=int(spec['fps'])
         cfg=json.load(open(PIPE+'/config.json')); cfg['fps']=fps; json.dump(cfg,open(PIPE+'/config.json','w'),indent=1)      # verify_output and qa compare against config fps
         S['out']=outname()
-        stream([sys.executable,ROOT+'/scripts/render_video.py','--template',TPL,'--timeline',BUILD+'/timeline.json','--sources-dir',SRC,'--music',SRC+'/music.m4a','--out',S['out'],'--no-beats','--edl-out',PIPE+'/edl.json'],ROOT,19000)
+        stream([sys.executable,ROOT+'/scripts/render_video.py','--template',TPL,'--timeline',BUILD+'/timeline.json','--sources-dir',SRC,'--music',SRC+'/music.m4a','--out',S['out'],'--no-beats','--edl-out',PIPE+'/edl.json']+(['--watermark',BUILD+'/watermark/watermark_blend.png'] if os.path.exists(BUILD+'/watermark/watermark_blend.png') else []),ROOT,19000)
         m.log('master render: '+open(S['out']+'.report.json').read().replace('\n',' ')[:400])
     def plan():
         if MASTER: return plan_master()
@@ -265,11 +271,11 @@ def main():
         old=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('style',style,{'optional':True,'retries':1}),('style_ai',style_ai,{'optional':True,'retries':0}),('beat',beat,{'retries':1}),('scan',scan,{}),
                            ('plan',plan,{}),('edl',edl,{'retries':4}),('watermark',watermark,{'optional':True,'retries':1}),('cards',cards,{}),('grade',grade,{'optional':True,'retries':1}),
                            ('render',render,{'retries':3}),('assemble',assemble,{}),('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('export',export,{'optional':True,'retries':0}))
-        master=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('scan',scan,{}),('plan',plan,{}),('master_plan',master_plan,{'retries':1}),('master_render',master_render,{'retries':1}),
+        master=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('scan',scan,{}),('plan',plan,{}),('master_plan',master_plan,{'retries':1}),('watermark_prep',watermark_prep,{'optional':True,'retries':1}),('master_render',master_render,{'retries':1}),
                            ('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('export',export,{'optional':True,'retries':0}))
         for name,fn,kw in (master if MASTER else old):
             m.stage(name,fn,**kw)
-        sty=S.get('style') or {}; extra=f"Video: {S['out']}\nSources: {len(S['srcs'])} | title: {S['player']} / {S['club'] or '-'} ({S['identity']}) | style: {sty.get('source','?')} - {str(sty.get('describe',''))[:160]}\n{S.get('report_text','')}\nPlayer: {S['player']} / {S['club']} | plan: {'known-good (reproduced)' if S['known'] else ('master template ('+S.get('planner','?')+')' if MASTER else 'AI/heuristic planner')} | final length {S['final_len']} s"+(f"\nEnd screen: {S['end_screen']}" if S.get('end_screen') else '')
+        sty=S.get('style') or {}; extra=f"Video: {S['out']}\nSources: {len(S['srcs'])} | title: {S['player']} / {S['club'] or '-'} ({S['identity']}) | style: {sty.get('source','?')} - {str(sty.get('describe',''))[:160]}\n{S.get('report_text','')}\nPlayer: {S['player']} / {S['club']} | plan: {'known-good (reproduced)' if S['known'] else ('master template ('+S.get('planner','?')+')' if MASTER else 'AI/heuristic planner')} | final length {S['final_len']} s"+(f"\nEnd screen: {S['end_screen']}" if S.get('end_screen') else '')+(f"\nWatermark: {S['watermark']}" if S.get('watermark') else '')
         status='SUCCESS' if not m.unsolved else 'SUCCESS WITH WARNINGS'; m.notify('success',f'[Video pipeline] {status}',m.summary_text(status,extra))
         sg=m.suggest(extra=S.get('sug',[]))
         try:

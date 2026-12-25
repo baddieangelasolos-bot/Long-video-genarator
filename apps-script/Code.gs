@@ -187,8 +187,30 @@ function listEndScreens_() {
   }
   return out;
 }
+// Watermark (26 Dec 2026): the folder 'Watermark' next to 'resources' holds the green-screen watermark image. The runner downloads the
+// newest image, keys the green out and overlays it (Overlay blend, 70 percent) on every clip of the video except the end screen.
+function watermarkRoot_() {
+  var it = ensureTree_().getFolders();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (String(f.getName()).trim().toLowerCase() === 'watermark') { return f; }
+  }
+  return null;
+}
+function listWatermark_() {
+  var out = [], base = watermarkRoot_();
+  if (!base) { return out; }
+  var it = base.getFiles(), n = 0;
+  while (it.hasNext() && n < 50) {
+    var f = it.next(); n++;
+    var mime = String(f.getMimeType());
+    if (mime.indexOf('image/') !== 0) { continue; }
+    out.push({ id: f.getId(), name: f.getName(), size: f.getSize(), mime: mime, modified: f.getLastUpdated().getTime() });
+  }
+  return out;
+}
 function listSources_() {
-  return { ok: true, video: listFolder_('resources/source video'), audio: listFolder_('resources/audio file'), reference: listFolder_('resources/reference videos'), endscreen: listEndScreens_() };
+  return { ok: true, video: listFolder_('resources/source video'), audio: listFolder_('resources/audio file'), reference: listFolder_('resources/reference videos'), endscreen: listEndScreens_(), watermark: listWatermark_() };
 }
 function testListSources() { Logger.log(JSON.stringify(listSources_(), null, 1)); }
 // RUN THIS ONCE from the editor (it asks for your permission): lets the runner DOWNLOAD the three resource folders and the End screen folder by link.
@@ -209,6 +231,12 @@ function shareResourceFolders() {
       Logger.log('shared by link (view only): End screen/' + sub.getName());
     }
   } else { Logger.log('no End screen folder found next to resources: end screens will be skipped'); }
+  var wm = watermarkRoot_();      // the 'Watermark' folder (view only)
+  if (wm) {
+    wm.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var wf = wm.getFiles();
+    while (wf.hasNext()) { var w = wf.next(); w.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); Logger.log('shared by link (view only): Watermark/' + w.getName()); }
+  } else { Logger.log('no Watermark folder found next to resources: the video gets no watermark'); }
 }
 
 // ---------- web app ----------

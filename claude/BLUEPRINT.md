@@ -17,6 +17,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 | master_render | `scripts/render_video.py` | FFmpeg renders every clip frame-exactly (`-ss` before `-i`, re-encode), joins them, adds the music (limiter, fade) -> `build/<Player>_Highlights.mp4` |
 | qa | `pipeline/qa.py` | frame count, cut checks, audio level |
 | verify_output | `run_pipeline.py` | size, fps and length must match the plan |
+| watermark_prep (optional) | `autonomy/watermark_overlay.py` | downloads the green-screen image of Drive `Watermark`, keys it, writes `build/watermark/watermark_blend.png`+`.json`; `master_render` (`render_video.py --watermark`) blends it (Overlay 70 percent) inside every clip's own encode, boxes only; the end screen never gets it |
 | end_screen (optional) | `autonomy/end_screen.py` | adds the player's end screen clip (Drive `End screen/<player>`, default folder for other players) after the music-timed video, outside the music time |
 | export | `autonomy/drive_export.py` | uploads to Drive `outputs` through the Apps Script |
 | after every run | `autonomy/email_logs.py` | mails `pipeline-logs.zip` (secrets removed) |

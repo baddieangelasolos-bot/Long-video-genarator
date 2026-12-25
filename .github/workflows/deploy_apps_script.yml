@@ -28,6 +28,7 @@ jobs:
           node tests/test_gs_v2.js
           node tests/test_gs_list.js
           node tests/test_gs_endscreen.js
+          node tests/test_gs_watermark.js
       - run: npm install -g @google/clasp
       - name: Check the secrets
         env:
