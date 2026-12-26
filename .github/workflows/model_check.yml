@@ -1,0 +1,26 @@
+name: model-check
+# Started by hand: tests the free Gemini, Groq and Kilo models with the repository's keys and lists the results as annotations.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Test the free models
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROQ_KEY || secrets.GROQ_API || secrets.GROQ }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY || secrets.KILOCODE_API_KEY || secrets.KILO_CODE_API_KEY || secrets.KILO_KEY || secrets.KILO_GATEWAY_API_KEY || secrets.KILO_API || secrets.KILO }}
+        run: python autonomy/model_check.py

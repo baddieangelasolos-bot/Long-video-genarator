@@ -6,7 +6,7 @@ v4: the body starts with the PLANNING BRAIN block (which Gemini model planned th
 import os, io, re, glob, json, zipfile, smtplib, ssl
 from email.message import EmailMessage
 W=os.environ.get('WORK_DIR','/home/claude/work')
-SECRETS=[v for k in ('APPS_SCRIPT_URL','WEBHOOK_TOKEN','GEMINI_API_KEY','MAIL_APP_PASSWORD','GH_TOKEN','MAIL_TO','MAIL_USER') for v in [os.environ.get(k,'')] if len(v)>=8]
+SECRETS=[v for k in ('APPS_SCRIPT_URL','WEBHOOK_TOKEN','GEMINI_API_KEY','GROQ_API_KEY','KILO_API_KEY','MAIL_APP_PASSWORD','GH_TOKEN','MAIL_TO','MAIL_USER') for v in [os.environ.get(k,'')] if len(v)>=8]
 def red(b):
     t=b.decode('utf-8','replace')
     for v in SECRETS: t=t.replace(v,'***')

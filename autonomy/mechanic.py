@@ -17,7 +17,7 @@ SIGNATURES=[(r'DRIVE_PERMISSION_DENIED','drive_perm'),(r'Too many users have vie
  (r'ffmpeg: command not found|ffprobe: command not found|ffmpeg: not found','apt_ffmpeg'),
  (r'EDL INVALID','edl'),(r'FAIL \w+ \(all attempts\)|FAILS=[1-9]','render_retry'),
  (r'ConnectionError|Connection reset|Read timed out|Temporary failure in name resolution|HTTP 5\d\d|RemoteDisconnected','net_wait')]
-PATCH_FORBIDDEN=re.compile(r'1920|1080|fps|final_len|wide_share|min_clip|letterbox|crop=1920|goals|148\.5|floor\(|GEMINI_API_KEY|WEBHOOK_TOKEN|GH_TOKEN|GITHUB|MAIL_|environ|requests\.|urllib|socket|os\.system|rmtree|shutil\.rmtree|remove\(',re.I)
+PATCH_FORBIDDEN=re.compile(r'1920|1080|fps|final_len|wide_share|min_clip|letterbox|crop=1920|goals|148\.5|floor\(|GEMINI_API_KEY|GROQ_API_KEY|KILO_API_KEY|WEBHOOK_TOKEN|GH_TOKEN|GITHUB|MAIL_|environ|requests\.|urllib|socket|os\.system|rmtree|shutil\.rmtree|remove\(',re.I)
 class Halt(Exception): pass
 class StageFail(Exception):
     def __init__(s,msg,tail='',rc=1): super().__init__(msg); s.tail=tail; s.rc=rc
@@ -29,7 +29,7 @@ class Mechanic:
         os.makedirs(BUILD,exist_ok=True); s.logf=open(WORK+'/build.log','a')
     # ---------- logging / secrets ----------
     def redact(s,t):
-        for k in ('GEMINI_API_KEY','WEBHOOK_TOKEN','GH_TOKEN','MAIL_APP_PASSWORD','GITHUB_TOKEN'):
+        for k in ('GEMINI_API_KEY','GROQ_API_KEY','KILO_API_KEY','WEBHOOK_TOKEN','GH_TOKEN','MAIL_APP_PASSWORD','GITHUB_TOKEN'):
             v=os.environ.get(k,'')
             if len(v)>6: t=t.replace(v,'***')
         return t

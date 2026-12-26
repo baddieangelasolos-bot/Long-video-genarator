@@ -76,6 +76,23 @@ class TestJoin(unittest.TestCase):
            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", c)
         self.check(c)
 
+    def test_join_after_a_renderer_made_video_keeps_the_picture(self):
+        """The renderer concatenates MPEG-TS segments, so its MP4 has a 1/90000 video time base. Before 26 Dec 2026 the end
+        screen (1/15360) was stream-copied onto it: all its frames landed within a few milliseconds (sound only)."""
+        ts = str(self.t / "seg.ts")
+        ff("-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=60:duration=3", "-c:v", "libx264", "-preset", "ultrafast",
+           "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "120", "-f", "mpegts", ts)
+        final = str(self.t / "final.mp4")
+        ff("-i", ts, "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+           "-c:a", "aac", "-ar", "44100", "-ac", "2", "-t", "3", "-movflags", "+faststart", final)
+        self.assertEqual(ES.video_stream(final)["timescale"], 90000)
+        c = str(self.t / "clip.mp4")
+        ff("-f", "lavfi", "-i", "smptebars=size=1920x1080:rate=30:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", c)
+        ES.append_clip(final, c, self.spec, str(self.t / "w"))
+        v = ES.video_stream(final)
+        self.assertAlmostEqual(v["dur"], 5.0, delta=0.1)          # the PICTURE, not only the file, is longer
+        self.assertEqual(v["frames"], 300)
+
     def test_apply_with_listing_skips_cleanly(self):
         tpl = str(ROOT / "config" / "master_rendering_template.json")
         self.assertTrue(ES.apply(str(self.t / "final.mp4"), "Messi", tpl, str(self.t / "w"), {}).startswith("skipped"))

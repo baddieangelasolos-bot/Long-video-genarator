@@ -3,6 +3,7 @@
 | I want to... | Read |
 |---|---|
 | see the rules, limits and pacing the brain and the renderer follow | [RENDERING_TEMPLATE.md](RENDERING_TEMPLATE.md) (the file itself: `config/master_rendering_template.json`) |
+| see which AI models each step tries, in order | [FALLBACK_CHAINS.md](FALLBACK_CHAINS.md) (**Fallback chains**) |
 | see what changed in which version, and today's version | [VERSION_HISTORY.md](VERSION_HISTORY.md) |
 | understand how a run works, step by step | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) |
 | set the workflow up (Apps Script, secrets, Drive folders) and read the mails | [SETUP_GUIDE.md](SETUP_GUIDE.md) |
@@ -19,6 +20,7 @@ README.md                 what the project is and how to run it
 docs/
   README.md               this index
   RENDERING_TEMPLATE.md   the master rendering template, readable
+  FALLBACK_CHAINS.md      the model chain of every AI step (changes with the code)
   VERSION_HISTORY.md      versions and change records
   HOW_IT_WORKS.md         architecture and usage
   SETUP_GUIDE.md          setup and mails

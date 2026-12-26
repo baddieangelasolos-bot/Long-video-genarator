@@ -32,7 +32,8 @@ log = logging.getLogger("planner")
 # ones. v5.1 (owner, 28 Nov 2026): gemini-4-hydrogen, the strongest free model, is the primary.
 # Names the API does not serve for this key are skipped without a call (discover_models).
 MODEL_FALLBACK_CHAIN = [
-    "gemini-4-hydrogen",         # * primary (v5.1): strongest free model in the owner's model list (Nov 2026)
+    "gemini-4-helium",           # * primary (26 Dec 2026, owner): Gemini Helium, ahead of Hydrogen on Google's own benchmarks
+    "gemini-4-hydrogen",         # * primary from v5.1 until 26 Dec 2026, now the first fallback
     "gemini-3.8-flash",          # primary until v5
     "gemini-3.6-flash",
     "gemini-3.5-flash-lite",

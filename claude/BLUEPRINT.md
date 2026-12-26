@@ -27,7 +27,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 |---|---|
 | `config/master_rendering_template.json` | **the owner's master rendering template** (rules, limits, schema, pacing, render settings). Changed only when the owner says so. |
 | `scripts/` | master path: `script_planner.py` (brain), `timeline_core.py` (rules, validate, repair), `plan_repair.py`, `comp_rules.py`, `brain_guard.py` (quota and error reading, halt mail), `classify_shots.py`, `shot_events.py` (moments, target-player filter), `catalog_tools.py`, `dup_scan.py`, `plan_report.py`, `label_health.py`, `offline_planner.py` (no-AI fallback), `render_video.py` |
-| `autonomy/` | runner side: `run_pipeline.py`, `mechanic.py` (self-healing), `gemini_router.py` (model tiers, cooldowns), `fetch_drive.py`, `end_screen.py`, `drive_export.py`, `ai_director.py`, `email_logs.py`, `trigger_ingest.py`, `overrides.json` (optional player/club/number/shirt name), and old-path pieces (`ai_planner.py`, `apply_known_good.py`, `finalize.py`, `make_cards.py`, `goals.json`) |
+| `autonomy/` | runner side: `run_pipeline.py`, `mechanic.py` (self-healing), `gemini_router.py` (model tiers, cooldowns), `free_providers.py`, `model_check.py`, `fetch_drive.py`, `end_screen.py`, `drive_export.py`, `ai_director.py`, `email_logs.py`, `trigger_ingest.py`, `overrides.json` (optional player/club/number/shirt name), and old-path pieces (`ai_planner.py`, `apply_known_good.py`, `finalize.py`, `make_cards.py`, `goals.json`) |
 | `pipeline/` | scanning and cutting (`fullscan.py`, `cutq.py`, `shots.py`, `shots2.py`), `qa.py`, and the old render path (`beatgrid.py`, `edl.py`, `render.py`, `assemble.py`, `grade_fit.py`, `measure_grade.py`, `watermark.py`, `analyze_reference.py`, `ai_router.py`, `style_profile.json`, `config.json`) used only with `MASTER_RENDER=0` |
 | `known_good/` | a stored plan for one old input set (old path only) |
 | `security/` | secret scanner (`scan_secrets.py`), report, allowlists, remediation |
@@ -45,12 +45,13 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 - Logs: `build.log` (every stage), `alerts.log` (every mail).
 
 ## 4. Models
-- **Brain** (`script_planner.MODEL_FALLBACK_CHAIN`, 17 names in the owner's order): `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`, then older and open models and the rolling aliases. Names the key does not serve are skipped. Per request 180 s; the whole planning step has a 45-minute budget.
-- **Router** (`autonomy/gemini_router.py`, up to 16 tiers per role): roles `vision` (identify, style, labelling), `json` (moment grouping), `reason` (the Mechanic's consult).
-- Only the `GEMINI_API_KEY` secret and Gemini or Gemma models are used. No other AI provider.
+Full lists: `docs/FALLBACK_CHAINS.md` (keep it current with the code).
+- **Brain** (`script_planner.MODEL_FALLBACK_CHAIN`, 18 names, Gemini only): `gemini-4-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, then the older order. Names the key does not serve are skipped. Per request 180 s; the whole planning step has a 45-minute budget.
+- **Router** (`autonomy/gemini_router.py`, `CHAINS`, one per step): `identify`, `vision` (labelling and the old path), `json` (moment grouping), `reason` (the Mechanic), `video` (reference video, Gemini only). Groq and Kilo entries (`groq:...`, `kilo:...`) are served by `autonomy/free_providers.py` and used only when their key is set.
+- Workflow `model-check` (manual, `autonomy/model_check.py`) lists and tests the free models with the real keys.
 
 ## 5. Secrets and switches
-Repository secrets: `GEMINI_API_KEY` (required), `APPS_SCRIPT_URL` and `WEBHOOK_TOKEN` (status mails and Drive upload), `MAIL_USER`, `MAIL_APP_PASSWORD`, `MAIL_TO` (the log mail), `BUILTIN_FILES_JSON` (optional). Runner switches: `MASTER_RENDER` (default 1), `USE_AI`, `PLANNER_BUDGET_MIN`, `GEMINI_API_VERSION`, `GEMINI_MAX_TIERS`, `ALLOW_OFFLINE_PLANNER`, `EMAIL_LOGS_ALWAYS`, `FETCH_MAX_SOURCES` (see `docs/SETUP_GUIDE.md`).
+Repository secrets: `GEMINI_API_KEY` (required), `GROQ_API_KEY` and `KILO_API_KEY` (optional free models; the workflows also accept a few other spellings), `APPS_SCRIPT_URL` and `WEBHOOK_TOKEN` (status mails and Drive upload), `MAIL_USER`, `MAIL_APP_PASSWORD`, `MAIL_TO` (the log mail), `BUILTIN_FILES_JSON` (optional). Runner switches: `MASTER_RENDER` (default 1), `USE_AI`, `PLANNER_BUDGET_MIN`, `GEMINI_API_VERSION`, `GEMINI_MAX_TIERS`, `ALLOW_OFFLINE_PLANNER`, `EMAIL_LOGS_ALWAYS`, `FETCH_MAX_SOURCES` (see `docs/SETUP_GUIDE.md`).
 
 ## 6. Drive layout
 `resources/source video` (clips), `resources/audio file` (music), `resources/reference videos` (optional), `outputs` (the finished `<Player>_Highlights.mp4`).

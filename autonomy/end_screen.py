@@ -73,8 +73,19 @@ def probe(path: str) -> dict:
             "dur": float(j["format"]["duration"])}
 
 
-def encode_clip(clip: str, out: str, spec: dict) -> None:
-    """The clip in the exact format of the final video (fits inside the frame, nothing is cropped)."""
+def video_stream(path: str) -> dict:
+    """Time base (ticks per second), length and frame count of the VIDEO stream alone (the file length also counts the audio)."""
+    j = json.loads(run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
+                        "stream=time_base,duration,nb_read_packets", "-of", "json", path], "ffprobe"))
+    v = j["streams"][0]
+    return {"timescale": int(v["time_base"].split("/")[1]), "dur": float(v["duration"]), "frames": int(v["nb_read_packets"])}
+
+
+def encode_clip(clip: str, out: str, spec: dict, timescale: int) -> None:
+    """The clip in the exact format of the final video (fits inside the frame, nothing is cropped). `timescale` is the final
+    video's video time base: a stream-copy join does not convert time bases, and the renderer's files use 1/90000 (from its
+    MPEG-TS segments) while ffmpeg's default for MP4 is 1/15360. With the default, every end screen frame got a timestamp a few
+    microseconds after the one before: the sound played but the picture never showed (runs of 24 and 25 Dec 2026)."""
     W, H, fps = spec["canvas"]["width"], spec["canvas"]["height"], int(spec["fps"])
     v, a = spec["video"], spec["audio"]
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,"
@@ -86,6 +97,7 @@ def encode_clip(clip: str, out: str, spec: dict) -> None:
     cmd += ["-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0", "-vf", vf,
             "-c:v", v["codec"], "-preset", v["preset"], "-crf", str(v["crf"]), "-profile:v", v["profile"], "-pix_fmt", v["pix_fmt"],
             "-r", str(fps), "-g", str(fps * 2), "-keyint_min", str(fps), "-sc_threshold", "0",
+            "-video_track_timescale", str(timescale),
             "-c:a", a["codec"], "-b:a", a["bitrate"], "-ar", str(a["sample_rate"]), "-ac", str(a["channels"]), "-shortest",
             "-movflags", spec["movflags"], out]
     run(cmd, "converting the end screen")
@@ -95,18 +107,19 @@ def append_clip(final: str, clip: str, spec: dict, workdir: str) -> dict:
     """Join `clip` after `final` (in place). Returns {'music_video_s', 'end_screen_s', 'total_s'}."""
     wd = Path(workdir)
     wd.mkdir(parents=True, exist_ok=True)
-    before = probe(final)
+    before, before_v = probe(final), video_stream(final)
     enc, joined, listing = str(wd / "end_screen_fmt.mp4"), str(wd / "with_end_screen.mp4"), wd / "end_screen_concat.txt"
-    encode_clip(clip, enc, spec)
-    add = probe(enc)
+    encode_clip(clip, enc, spec, before_v["timescale"])
+    add, add_v = probe(enc), video_stream(enc)
     listing.write_text(f"file '{Path(final).resolve().as_posix()}'\nfile '{Path(enc).resolve().as_posix()}'\n", encoding="utf-8")
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
          "-c", "copy", "-movflags", spec["movflags"], joined], "joining the end screen")
-    after = probe(joined)
+    after, after_v = probe(joined), video_stream(joined)
     want = before["dur"] + add["dur"]
     if (after["w"], after["h"]) != (before["w"], before["h"]) or abs(after["fps"] - before["fps"]) > 0.01 \
-            or abs(after["dur"] - want) > 0.35 or not after["audio"]:
-        raise RuntimeError(f"end screen join check failed: {after} vs video {before} + clip {add['dur']:.2f}s")
+            or abs(after["dur"] - want) > 0.35 or not after["audio"] \
+            or abs(after_v["dur"] - (before_v["dur"] + add_v["dur"])) > 0.1 or after_v["frames"] != before_v["frames"] + add_v["frames"]:
+        raise RuntimeError(f"end screen join check failed: {after} picture {after_v} vs video {before} {before_v} + clip {add_v}")
     os.replace(joined, final)
     return {"music_video_s": round(before["dur"], 2), "end_screen_s": round(add["dur"], 2), "total_s": round(after["dur"], 2)}
 

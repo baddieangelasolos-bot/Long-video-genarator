@@ -24,6 +24,10 @@ Gemini 2.5 Pro / 2.5 Flash / 1.5 models answer 404 ("no longer available") on th
 - **The renderer is frame-exact.** It uses `-ss` before `-i` with re-encoding, so timing faults come from planning or cut detection, not from FFmpeg.
 - **Bus footage in the middle of a video** can happen when the labeller calls it `celebration`; a celebration in main is allowed only right after a goal.
 
+- **End screen showed no picture** (24 and 25 Dec 2026): the renderer's MP4 has a 1/90000 video time base (from its MPEG-TS segments), the converted end screen had 1/15360, and a `-c copy` concat does not convert it. The file length looked right because the audio was fine. Any stream-copy join must match the time base and check the VIDEO stream's length and frame count.
+- **Free providers (26 Dec 2026):** Groq free plan for `gpt-oss-120b`, `gpt-oss-20b`, `qwen3.8-27b` is 10 requests/min, 100/day, 8K tokens/min, 200K/day (only Qwen takes images). Kilo's free list changes often and its free vision models were often busy. Gemini lists both `gemini-helium` (slow on this key, 47 to 120 s) and `gemini-4-helium` (4 to 15 s).
+- **Reading a GitHub run from a Claude sandbox:** job logs redirect to a blocked host; print `::notice::` lines in the workflow and read them at `GET /repos/{repo}/check-runs/{job_id}/annotations` with the token.
+
 ## 3. How to read a run (the owner sends `pipeline-logs.zip`, or screenshots of the run summary)
 Unzip. Files: `build.log`, `alerts.log`, `analysis/*.json`, `build/timeline.json`, `shots/*_rows.json`. Useful searches in `build.log`:
 `CATALOG {` (labelling result, router events), `TARGET PLAYER ONLY` (what the filter removed), `Brain models`, `produced a valid plan`, `answer rejected`, `-> quota`, `[router]` and `FALLBACK` (model failovers), `dissolve zone` (v4-testing only), `export preflight`. `build/timeline.json` > `_planner` tells which model planned (`model_used`, `slot`, every attempt with its HTTP code), `_report` is the footage and plan report. Compare catalogs between two runs with a small Python script (same source files give different labels).

@@ -28,7 +28,7 @@
 pip install -r requirements.txt --break-system-packages
 python -m unittest tests.test_target_player tests.test_v2_detailed_labels tests.test_v52_fixes \
     tests.test_brain_rule tests.test_v31_labelling tests.test_repair_regression tests.test_v3_rules tests.test_email_logs \
-    tests.test_outro_tunnel tests.test_end_screen tests.test_deploy_workflow tests.test_watermark
+    tests.test_outro_tunnel tests.test_end_screen tests.test_deploy_workflow tests.test_watermark tests.test_fallback_chains
 PYTHONPATH=autonomy python tests/test_router_video.py        # 6 tests
 node tests/test_gs_v2.js                                     # 16 tests (Apps Script)
 node tests/test_gs_list.js                                   # 6 tests (Apps Script list_sources and sharing)

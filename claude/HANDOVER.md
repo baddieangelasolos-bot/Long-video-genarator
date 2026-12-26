@@ -1,12 +1,12 @@
 # Handover: the state of the project
 
-Written 20 Dec 2026, updated 26 Dec 2026 (migration). If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
+Written 20 Dec 2026, updated 26 Dec 2026 (end screen fix, fallback chains). If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
 
 ## The project in four lines
 - **Long Video Generator**: turns football clips and one music track from the owner's Google Drive into one long highlight video (1920x1080, 60 fps, length = the audible music), fully automatically on GitHub Actions (workflow `ingest-drive`). Gemini labels the footage and plans the edit under the owner's master rendering template; FFmpeg renders; the result goes back to Drive and the owner gets mails.
 - Repository: `baddieangelasolos-bot/Long-video-genarator` (public). Default branch `main`.
 - The owner starts runs by hand: GitHub > Actions > ingest-drive > Run workflow (there is a "Use workflow from" branch picker). A run takes 45 to 75 minutes.
-- The last real video: run #58, player LAMINE YAMAL / FC BARCELONA, 7 source files, 3 min 17 s, plan written by `gemini-flash-lite-latest` (the last model of the chain, because the better ones were out of quota).
+- The last real video: run #74 (25 Dec), player LAMINE YAMAL, 2 min 27 s plus end screen, planned by `gemini-4-hydrogen`; success, but its end screen had no picture (fixed since).
 
 ## Versions and branches (the facts)
 | Branch | Commit | What it is | Rule |
@@ -27,14 +27,19 @@ The owner's screen recording of the run #58 video showed (1) ghost frames at abo
 
 - 26 Dec: **watermark**: the owner's green-screen image in the Drive folder `Watermark` is keyed (CapCut: chroma key 50/50/0/100) and blended (Overlay, 70 percent) on every clip, not on the end screen (stage `watermark_prep`, `autonomy/watermark_overlay.py`, `render_video.py --watermark`). Apps Script updated (deployed by the workflow). Not run on a real video; check the log line `watermark:` and the owner's judgement of the look; thresholds `KEY_LO/KEY_HI` in `watermark_overlay.py` are the knobs.
 
+- 26 Dec: **end screen fix** (time base; see KNOWLEDGE.md). Checked on the real clip on a GitHub runner (old join: 4.5 s of picture in a 14.6 s file; new: 14.55 s); not yet seen in a real video.
+- 26 Dec: **fallback chains** with Groq and Kilo, one per step (`docs/FALLBACK_CHAINS.md`); `gemini-4-helium` added as the brain's first model, nothing removed; Helium and Hydrogen last for identify and labelling. The owner asked only for a SUGGESTED planner order beyond that: do not apply it unless he says so.
+
 ## Open items
 1. **The owner is going to test `v4-testing`** (a few runs from the branch) and will report. Expected feedback: whether ghost frames and stutters are gone; any new problem. Do not merge on your own.
 2. A GitHub token was pasted in the earlier chat and used for pushes. The owner should revoke it (GitHub > Settings > Developer settings > Fine-grained tokens) and give you a fresh one when needed. Remind once, briefly.
 3. Known problems of `main` (workflow v2) that are fixed only in a test branch:
-   - Hydrogen is tier 1 for labelling too, so its free quota (20 requests a day) is used up before the brain asks, and the plan falls to weaker models (run #58). Fix: `v3-testing`.
+   - (Fixed on `main` on 26 Dec: Hydrogen was tier 1 for labelling too and ran out before the brain asked.)
    - (Fixed on `main` on 22 Dec for tunnel-entry and bus/tunnel exits: they stay on "unsure". Labels still differ from run to run, so a clip typed as `celebration` or `after_match` in one run can still be dropped.)
    - Ghost frames and stutter cuts. Fix: `v4-testing`.
 4. Known and harmless: `tests.test_pipeline` has one failing test (beat snap needs `librosa`; the workflow renders with `--no-beats`). QA sometimes reports "clip boundary without a visible cut" (advisory).
+5. The end screen subfolder `Default or other player` is EMPTY (26 Dec): other players get no end screen until the owner puts a clip there. The four player folders hold the same clip.
+6. `python tests/test_fetch.py` fails in the Claude sandbox on unchanged `main` too (no `music.m4a` in its temp folder); not investigated.
 
 ## The owner's real Gemini limits (AI Studio, Free tier, read from the owner's screen recording, 15 Dec 2026)
 See KNOWLEDGE.md. In short: Gemini 4 Hydrogen 5 requests/min, 250K tokens/min, **20 requests/day** (its 28-day peak was 26, over the limit); 3.8 Flash, 3.6 Flash and 3 Flash 5 / 250K / 20; 3.5 and 3.1 Flash Lite 15 / 250K / 500; 2.5 Flash Lite 10 / 250K / 20; Gemma 4 30 / 16K / 14,400; Gemini 2 Flash Lite 0.

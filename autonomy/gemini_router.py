@@ -1,27 +1,51 @@
 #!/usr/bin/env python3
-"""Gemini fallback router for the runner. Discovers REAL model ids from the API (names are never trusted),
-ranks up to MAX_TIERS tiers (v5: 16 = 1 primary + 15 fallbacks) and fails over on quota/rate/server errors. Never raises; returns (None,None) if every tier fails.
+"""Model fallback router for the runner: one ordered chain per step (CHAINS), over Gemini, Groq and Kilo Gateway (26 Dec 2026).
+Gemini ids are discovered from the API (names are never trusted); 'groq:<id>' / 'kilo:<id>' entries are used only when that
+provider's key is set. Fails over on quota/rate/server errors. Never raises; returns (None,None) if every tier fails.
 Every failover is recorded in EVENTS so the Mechanic can put it in the alert email.
-v5 order: USER_PRIORITY (v4 names in their old order, new free-tier names added; v5.1: gemini-4-hydrogen is the primary of every
-role, the Mechanic's 'reason' role included), then any other discovered model newest first,
-then the paid-only models (PAID_ONLY) last: a free key gets quota 0 there, so they are only worth a call when nothing else answers.
+The chains are documented in docs/FALLBACK_CHAINS.md: change both together (tests/test_fallback_chains.py checks it).
+The planner's chain is separate: scripts/script_planner.py, MODEL_FALLBACK_CHAIN.
+A Gemini model Google lists that no chain names is tried after the chain (newest first), paid-only models last.
 Gemma models get no JSON mode (Google refuses it for them): the JSON is read out of their text answer."""
 import os, re, json, time, base64
 import requests
 BASE=os.environ.get('GEMINI_API_BASE','https://generativelanguage.googleapis.com/v1beta')
-PRIMARY='gemini-4-hydrogen'      # v5.1 (owner, 28 Nov 2026): the strongest free model is tier 1 for every role
-USER_PRIORITY=[PRIMARY,'gemini-3.8-flash','gemini-3.6-flash','gemini-3-flash-preview','gemini-3.5-flash-lite','gemini-2.5-flash','gemini-2.5-pro',
-               'gemini-3.1-flash-lite','gemini-2.5-flash-lite','gemma-4-31b-it','gemma-4-26b-a4b-it','gemini-flash-latest','gemini-flash-lite-latest']
+import free_providers as FP
+FLASH=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash']
+LITE=['gemini-3.5-flash-lite','gemini-3.1-flash-lite']
+GEMMA=['gemma-4-31b-it','gemma-4-26b-a4b-it']
+LATEST=['gemini-flash-latest','gemini-flash-lite-latest']
+OLD=['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite']   # listed by Google but answer 404 on this key: kept at the very end
+BRAINS=['gemini-4-helium','gemini-4-hydrogen']                      # about 20 free requests a day: the planner needs them
+QWEN='groq:qwen/qwen3.8-27b'
+OSS='groq:openai/gpt-oss-120b'
+OSS_SMALL='groq:openai/gpt-oss-20b'
+PARTICLE='kilo:particle-ai/particle-1:free'
+NEMOTRON_VL='kilo:nvidia/nemotron-3.5-super-vl:free'
+NEMOTRON_OMNI='kilo:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+SOLAR='kilo:upstage/solar-mini-4-5-free'
+CHAINS={
+ # who is the player (up to 6 contact sheets a run): best eyes first
+ 'identify':FLASH+['gemini-3.5-flash','gemini-3-flash-preview',QWEN]+LITE+[PARTICLE]+GEMMA+[NEMOTRON_VL]+LATEST+BRAINS+OLD,
+ # shot labelling (about 55 sheets a run): good models first, then the ones with big daily limits; the brain's models last
+ 'vision':FLASH+['gemini-3-flash-preview','gemini-3.5-flash']+LITE+[QWEN,PARTICLE]+GEMMA+[NEMOTRON_VL]+LATEST+BRAINS+OLD,
+ # grouping rows into moments (text, one call per source; Groq is skipped for a source too long for its 8K tokens/minute)
+ 'json':FLASH[:2]+[OSS,'gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview']+LITE+[QWEN,OSS_SMALL,NEMOTRON_VL,SOLAR,NEMOTRON_OMNI]+GEMMA+LATEST+BRAINS+OLD,
+ # the Mechanic reading a failed stage (at most 3 calls a run): strongest reasoning first
+ 'reason':BRAINS+FLASH[:2]+[OSS,'gemini-3.6-flash',PARTICLE,'gemini-3.5-flash','gemini-3-flash-preview',QWEN]+LITE+[OSS_SMALL,NEMOTRON_VL,NEMOTRON_OMNI,SOLAR]+GEMMA+LATEST+OLD,
+ # watching the reference video: only Gemini takes a whole video
+ 'video':FLASH+['gemini-3.5-flash','gemini-3-flash-preview']+LITE+LATEST+BRAINS+OLD,
+}
 PAID_ONLY=re.compile(r'gemini-4-(carbon|argon|neon)|gemini-3\.1-pro|gemini-pro-latest|customtools',re.I)   # need a paid billing tier (owner's model list, Nov 2026)
-MAX_TIERS=int(os.environ.get('GEMINI_MAX_TIERS','16'))
-EXCLUDE=re.compile(r'embedding|tts|image|imagen|veo|aqa|robotics|learnlm|gemma-[123]\b|gemma-[123]-|live|transcribe|audio|computer-use|native|thinking-exp|decision|lyria|genie|omni',re.I)
+MAX_TIERS=int(os.environ.get('GEMINI_MAX_TIERS','32'))
+EXCLUDE=re.compile(r'embedding|tts|image|banana|imagen|veo|aqa|robotics|learnlm|gemma-[123]\b|gemma-[123]-|live|transcribe|audio|computer-use|native|thinking-exp|decision|lyria|genie|omni',re.I)
 EVENTS=[]; _cool={}; _cache={'ids':None}
 def key(): return os.environ.get('GEMINI_API_KEY','').strip()
 def ev(m): EVENTS.append(time.strftime('%H:%M:%S ')+m); print('[router]',m,flush=True)
 def discover(force=False):
     if _cache['ids'] is not None and not force: return _cache['ids']
     ids=[]
-    if not key(): ev('no GEMINI_API_KEY secret: AI tiers disabled'); _cache['ids']=[]; return []
+    if not key(): ev('no GEMINI_API_KEY secret: Gemini tiers disabled'); _cache['ids']=[]; return []
     tok=None
     try:
         while True:
@@ -34,36 +58,47 @@ def discover(force=False):
             if not tok: break
     except Exception as e: ev(f'model discovery error {type(e).__name__}')
     _cache['ids']=ids; return ids
+def usable(m,ids,role):
+    """A chain entry can be called: a Gemini id Google lists for this key, or a Groq/Kilo model whose key is set."""
+    p=FP.split(m)[0]
+    if p: return role!='video' and bool(FP.key(p))
+    return m in ids and not EXCLUDE.search(m)
 def rank(ids,role='vision'):
+    chain=CHAINS.get(role,CHAINS['vision'])
     ok=[m for m in ids if (m.startswith('gemini-') or m.startswith('gemma-4')) and not EXCLUDE.search(m)]
-    pri=[m for m in USER_PRIORITY if m in ok]; rest=[m for m in ok if m not in pri and not PAID_ONLY.search(m)]
-    paid=[m for m in ok if m not in pri and PAID_ONLY.search(m)]
+    listed=[m for m in chain if usable(m,ids,role)]
+    rest=[m for m in ok if m not in chain and not PAID_ONLY.search(m)]
+    paid=[m for m in ok if m not in chain and PAID_ONLY.search(m)]
     def k(m):
         v=re.match(r'gemini-(\d+(?:\.\d+)?)',m); ver=float(v.group(1)) if v else 0.0
         tier=2 if 'flash-lite' in m else 0 if 'flash' in m else 1
         return (-ver,1 if re.search(r'preview|exp',m) else 0,tier,m)
-    rest.sort(key=k); paid.sort(key=k); order=pri+rest
-    if role=='reason': order=[m for m in order if '-pro' in m]+[m for m in order if '-pro' not in m]
-    if role=='json': order=[m for m in order if 'lite' in m or 'flash' in m]+[m for m in order if not('lite' in m or 'flash' in m)]
-    if PRIMARY in order: order=[PRIMARY]+[m for m in order if m!=PRIMARY]      # the role reorders above never push the primary down
-    return (order+paid)[:MAX_TIERS]
+    rest.sort(key=k); paid.sort(key=k)
+    return (listed+rest+paid)[:MAX_TIERS]
 class _Skip(Exception): pass
 def _call(model,prompt,images,json_mode,timeout,extra_parts=()):
-    parts=[{'text':prompt}]+list(extra_parts)
-    for p in images or []: parts.append({'inline_data':{'mime_type':'image/jpeg','data':base64.b64encode(open(p,'rb').read()).decode()}})
-    body={'contents':[{'parts':parts}]}
-    if json_mode and not model.startswith('gemma-'): body['generationConfig']={'responseMimeType':'application/json'}
-    r=requests.post(f'{BASE}/models/{model}:generateContent',headers={'x-goog-api-key':key()},json=body,timeout=timeout)
+    provider,name=FP.split(model)
+    if provider:
+        try: r=FP.request(provider,name,prompt,images,timeout)
+        except FP.TooBig as e: raise _Skip(f'{model}: {e}')
+    else:
+        parts=[{'text':prompt}]+list(extra_parts)
+        for p in images or []: parts.append({'inline_data':{'mime_type':'image/jpeg','data':base64.b64encode(open(p,'rb').read()).decode()}})
+        body={'contents':[{'parts':parts}]}
+        if json_mode and not model.startswith('gemma-'): body['generationConfig']={'responseMimeType':'application/json'}
+        r=requests.post(f'{BASE}/models/{model}:generateContent',headers={'x-goog-api-key':key()},json=body,timeout=timeout)
     if r.status_code==429:
         if re.search(r'limit:\s*0\b',r.text or ''):      # quota 0 = not in this key's tier (paid-only model): do not ask again this run
             _cool[model]=time.time()+6*3600; raise _Skip(f'{model}: not in your free tier (quota 0, 429)')
         try: ra=float(r.headers.get('Retry-After',60))
         except Exception: ra=60
         _cool[model]=time.time()+min(max(ra,20),900); raise _Skip(f'{model}: quota/rate limit (429)')
+    if r.status_code==413: raise _Skip(f'{model}: request too large (413)')      # only this request: the model stays usable
+    if r.status_code==402: _cool[model]=time.time()+6*3600; raise _Skip(f'{model}: no longer free (402)')
     if r.status_code in (400,404): _cool[model]=time.time()+3600; raise _Skip(f'{model}: HTTP {r.status_code}')
     if r.status_code in (401,403): _cool[model]=time.time()+3600; raise _Skip(f'{model}: auth/permission {r.status_code}')
     if r.status_code>=500: _cool[model]=time.time()+300; raise _Skip(f'{model}: server error {r.status_code}')
-    j=r.json(); txt=j['candidates'][0]['content']['parts'][0]['text']
+    txt=FP.text_of(r) if provider else r.json()['candidates'][0]['content']['parts'][0]['text']
     if json_mode: txt=json_text(txt)
     return txt
 def json_text(txt):
@@ -86,6 +121,7 @@ def ask(role,prompt,images=(),json_mode=False,timeout=120,extra_parts=()):
     ids=discover()
     if not ids and key(): ids=discover(True)      # a failed model listing is cached as empty: look once more before giving up
     tiers=rank(ids,role)
+    if extra_parts: tiers=[m for m in tiers if not FP.split(m)[0]]     # an uploaded Gemini file only means something to Gemini
     if not tiers: return None,None
     for i,m in enumerate(tiers):
         if _cool.get(m,0)>time.time(): continue
@@ -97,7 +133,7 @@ def ask(role,prompt,images=(),json_mode=False,timeout=120,extra_parts=()):
         except Exception as e:
             if 'Timeout' in type(e).__name__ or 'Connection' in type(e).__name__: _cool[m]=time.time()+900      # circuit breaker: an overloaded model is skipped for 15 min instead of costing 2 min per request
             ev(f'{m}: {type(e).__name__} {str(e)[:80]} -> next tier')
-    ev('ALL Gemini tiers failed for this request'); return None,None
+    ev('ALL model tiers failed for this request'); return None,None
 # ---------- whole-video understanding (Gemini Files API) ----------
 UPLOAD_BASE=os.environ.get('GEMINI_UPLOAD_BASE','https://generativelanguage.googleapis.com/upload/v1beta')
 def upload_file(path,mime='video/mp4',timeout=900):
@@ -125,21 +161,20 @@ def ask_video(role,prompt,video_path,mime='video/mp4',json_mode=True,timeout=300
     if not discover(): return None,None
     try: fj=upload_file(video_path,mime)
     except Exception as e: ev(f'video upload failed: {type(e).__name__} {str(e)[:100]}'); return None,None
-    try: return ask(role,prompt,json_mode=json_mode,timeout=timeout,extra_parts=[{'file_data':{'mime_type':fj.get('mimeType',mime),'file_uri':fj['uri']}}])
+    try: return ask('video',prompt,json_mode=json_mode,timeout=timeout,extra_parts=[{'file_data':{'mime_type':fj.get('mimeType',mime),'file_uri':fj['uri']}}])
     finally: delete_file(fj['name'])
-def report(roles=('vision','json','reason')):
-    """Writes analysis/model_report.json and returns text for the alert email: which real models exist and the tier order per role."""
+def report(roles=('identify','vision','json','reason')):
+    """Writes analysis/model_report.json and returns text for the alert email: which models exist and the tier order per step."""
     ids=discover(); rep={'discovered':len(ids),'tiers':{r:rank(ids,r) for r in roles}}
-    primary=USER_PRIORITY[0]
-    rep['primary_wanted']=primary; rep['primary_available']=primary in ids
-    rep['unavailable_priority']=[m for m in USER_PRIORITY if m not in ids]
+    wanted=[m for m in dict.fromkeys(x for r in roles for x in CHAINS[r]) if not FP.split(m)[0] and m not in OLD]
+    rep['unavailable_priority']=[m for m in wanted if m not in ids]
+    rep['providers']={p:bool(FP.key(p)) for p in FP.BASES}
     try:
         os.makedirs('/home/claude/work/analysis',exist_ok=True); json.dump(rep,open('/home/claude/work/analysis/model_report.json','w'),indent=1)
     except Exception: pass
-    lines=[f'Gemini models discovered: {len(ids)}']
-    if not ids: lines.append('NO AI TIERS AVAILABLE (missing key, blocked, or quota): local fallback will be used and quality is degraded.')
-    elif not rep['primary_available']: lines.append(f'Primary {primary} does not exist for this key; tier 1 for vision is {rep["tiers"]["vision"][0]}.')
+    lines=[f'Gemini models discovered: {len(ids)}; Groq key: {"yes" if rep["providers"]["groq"] else "no"}; Kilo key: {"yes" if rep["providers"]["kilo"] else "no"}']
+    if not any(rep['tiers'].values()): lines.append('NO AI TIERS AVAILABLE (missing key, blocked, or quota): local fallback will be used and quality is degraded.')
     if rep['unavailable_priority']: lines.append('Requested but not found: '+', '.join(rep['unavailable_priority']))
-    lines.append('Vision tiers: '+' > '.join(rep['tiers']['vision']))
+    lines.append('Labelling tiers: '+' > '.join(rep['tiers']['vision']))
     return '\n'.join(lines)
 if __name__=='__main__': print(report())

@@ -54,7 +54,7 @@ def identify():
     if r:
         for s in srcs[:6]:
             try:
-                img=contact_sheet(s); txt,m=r.ask('vision',ID_PROMPT.format(n=12,fname=nm.get(s,s)),images=[img],json_mode=True)
+                img=contact_sheet(s); txt,m=r.ask('identify',ID_PROMPT.format(n=12,fname=nm.get(s,s)),images=[img],json_mode=True)
                 if not txt: continue
                 j=json.loads(txt)
                 if isinstance(j,list): j=next((x for x in j if isinstance(x,dict)),{})      # some models wrap the answer in a list

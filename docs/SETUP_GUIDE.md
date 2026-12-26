@@ -25,6 +25,8 @@ Repo > Settings > Secrets and variables > Actions > New repository secret:
 | Name | Value |
 |---|---|
 | GEMINI_API_KEY | new AI Studio key (required: labelling and the brain) |
+| GROQ_API_KEY | optional: free Groq models as fallbacks ([FALLBACK_CHAINS.md](FALLBACK_CHAINS.md)) |
+| KILO_API_KEY | optional: free Kilo Gateway models as fallbacks |
 | APPS_SCRIPT_URL | the /exec URL |
 | WEBHOOK_TOKEN | token from step 2 |
 | MAIL_USER, MAIL_APP_PASSWORD, MAIL_TO | the log mail after every run, and the SMTP fallback for status mails (Gmail app password: Google Account > Security > 2-Step Verification > App passwords). Without them the log step prints "secrets missing" |
@@ -37,7 +39,7 @@ Optional switches (runner environment; the workflow file sets none of them excep
 |---|---|---|
 | PLANNER_BUDGET_MIN | 45 | time budget of the whole brain step |
 | GEMINI_API_VERSION | v1beta | Gemini API version of the brain (v5.2) |
-| GEMINI_MAX_TIERS | 16 | models per router role |
+| GEMINI_MAX_TIERS | 32 | models tried per router step |
 | ALLOW_OFFLINE_PLANNER | unset | 1 = when no brain model can plan, use the offline planner instead of stopping |
 | EMAIL_LOGS_ALWAYS | on | 0 = mail the logs only after failures |
 | FETCH_MAX_SOURCES | 12 | how many source videos are used (the newest) |

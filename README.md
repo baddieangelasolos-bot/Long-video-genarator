@@ -59,14 +59,14 @@ After every run a last step mails the logs (`pipeline-logs.zip`, secrets removed
 | `CRASHED` / `FAILED - logs attached` | a bug or an outside failure; the logs are attached |
 | `Run logs attached (...)` | the full logs of the run, with the planning brain and labelling summary at the top |
 
-## Gemini models
+## AI models
 
-- **Brain** (the edit plan): `scripts/script_planner.py`, `MODEL_FALLBACK_CHAIN`, 17 names in the owner's order:
-  `gemini-4-hydrogen` first, then `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` and the rest.
-  Names the API key does not serve are skipped without a call. Every answer must pass the template rules.
-- **Router** (identify, labelling, moment grouping, the Mechanic's consult): `autonomy/gemini_router.py`, up to 16 tiers per
-  role, `gemini-4-hydrogen` first, with cooldowns for busy or rate-limited models.
-- Free-tier quotas are per Google project and reset at midnight Pacific time (14:00 Dhaka in winter, 13:00 in summer).
+Each step has its own ordered chain over Gemini, Groq and Kilo Gateway; a busy or rate-limited model is skipped. The current
+lists are in [docs/FALLBACK_CHAINS.md](docs/FALLBACK_CHAINS.md).
+
+- **Brain** (the edit plan): Gemini only, `gemini-4-helium` first. Every answer must pass the template rules.
+- **Other steps** (identify, labelling, moment grouping, the Mechanic): `autonomy/gemini_router.py`.
+- Free-tier quotas are per account or project; Gemini's reset at midnight Pacific time (14:00 Dhaka in winter, 13:00 in summer).
 
 ## Setup
 
@@ -75,6 +75,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 | Repository secret | Needed for |
 |---|---|
 | `GEMINI_API_KEY` | labelling and the brain (required) |
+| `GROQ_API_KEY`, `KILO_API_KEY` | optional extra free models for every step except the brain |
 | `APPS_SCRIPT_URL`, `WEBHOOK_TOKEN` | status mails and the Drive upload ([apps-script/Code.gs](apps-script/Code.gs), deployed as a web app) |
 | `MAIL_USER`, `MAIL_APP_PASSWORD`, `MAIL_TO` | the log mail after every run (Gmail app password) |
 | `BUILTIN_FILES_JSON` | optional fixed file list (only with `USE_BUILTIN_FILES=1`) |
@@ -84,6 +85,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 | Path | Contents |
 |---|---|
 | `.github/workflows/ingest_drive.yml` | the video workflow |
+| `.github/workflows/model_check.yml` | started by hand: tests the free models with your keys |
 | `.github/workflows/security-guard.yml`, `security-remediate.yml` | secret scan on every push and weekly; owner-only clean-up |
 | `.github/workflows/claude-control.yml` | owner-only file commands (INSPECT, MOVE, DELETE) for automation |
 | `config/master_rendering_template.json` | the owner's master rendering template: rules, schema, pacing. Changed only when the owner says so |
@@ -100,7 +102,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 ```bash
 pip install -r requirements.txt        # plus FFmpeg
 python -m unittest tests.test_v2_detailed_labels tests.test_v52_fixes tests.test_brain_rule tests.test_v31_labelling \
-       tests.test_repair_regression tests.test_v3_rules tests.test_email_logs
+       tests.test_repair_regression tests.test_v3_rules tests.test_email_logs tests.test_fallback_chains
 PYTHONPATH=autonomy python tests/test_router_video.py
 python -m unittest tests.test_pipeline   # renders real test videos; the beat-snap test needs librosa
 ```
