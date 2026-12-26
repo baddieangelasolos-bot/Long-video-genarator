@@ -1,6 +1,6 @@
 # Handover: the state of the project
 
-Written 20 Dec 2026, updated 23 Dec 2026. If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
+Written 20 Dec 2026, updated 26 Dec 2026 (migration). If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
 
 ## The project in four lines
 - **Long Video Generator**: turns football clips and one music track from the owner's Google Drive into one long highlight video (1920x1080, 60 fps, length = the audible music), fully automatically on GitHub Actions (workflow `ingest-drive`). Gemini labels the footage and plans the edit under the owner's master rendering template; FFmpeg renders; the result goes back to Drive and the owner gets mails.

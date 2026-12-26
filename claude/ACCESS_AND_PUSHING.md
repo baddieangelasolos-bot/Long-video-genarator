@@ -26,7 +26,7 @@ Pipe push output through `sed "s/$T/***/g"` if you show it. Check `git remote -v
 - Make scenario "Claude Control Bridge", id `8421192`. Call it with the Make tool `scenario_run` (scenarioId `8421192`) or, when it exists, the direct tool `s8421192_claude_control_bridge`.
 - Inputs: `body`, `body2`, `body3`, `lookup_url`, `method`, `url`, `url2`, `url3`. Modes (batch commit, single file, new branch, blob) and the placeholder words (`__TREE__`, `__TREE2__`, `__PARENT__`, `__COMMIT__`, `__SHA__`) are in `docs/BRIDGE_BATCH.md`. File contents must never contain those placeholder words.
 - The bridge returns no output: always verify with `git ls-remote` and a fresh clone.
-- Size: the direct tool carried a 107 KB batch in one call. Through `scenario_run`, a 58 KB batch failed twice ("The connector's server returned an error") while a tiny call worked. For big pushes use git.
+- Size: the direct tool carried a 107 KB batch in one call. Through `scenario_run`, a 58 KB batch failed twice (and a 43 KB one failed on 23 Dec 2026, so every big push since then went through git with the owner's token) ("The connector's server returned an error") while a tiny call worked. For big pushes use git.
 - The bridge token cannot write `.github/workflows/*`.
 
 ## Apps Script deploy workflow (start and check it yourself)
