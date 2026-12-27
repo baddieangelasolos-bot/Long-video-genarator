@@ -45,7 +45,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 - Logs: `build.log` (every stage), `alerts.log` (every mail).
 
 ## 4. Models
-Full lists: `docs/FALLBACK_CHAINS.md` (keep it current with the code).
+Full lists: `docs/FALLBACK_CHAINS.md` (keep it current with the code). Render report after the end screen: `autonomy/render_report.py` (read-only).
 - **Brain** (`script_planner.MODEL_FALLBACK_CHAIN`, 18 names, Gemini only): `gemini-4-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, then the older order. Names the key does not serve are skipped. Per request 180 s; the whole planning step has a 45-minute budget.
 - **Router** (`autonomy/gemini_router.py`, `CHAINS`, one per step): `identify`, `vision` (labelling and the old path), `json` (moment grouping), `reason` (the Mechanic), `video` (reference video, Gemini only). Groq and Kilo entries (`groq:...`, `kilo:...`) are served by `autonomy/free_providers.py` and used only when their key is set.
 - Workflow `model-check` (manual, `autonomy/model_check.py`) lists and tests the free models with the real keys.

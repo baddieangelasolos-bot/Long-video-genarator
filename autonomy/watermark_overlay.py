@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,10 +29,12 @@ SCREEN_NEAR = 24.0             # chroma distance (Cb/Cr, 0-255) within which a p
 PLACE_W = 169 / 1920           # width of the visible part, as a share of the frame width
 PLACE_CX = 960 / 1920          # its centre
 PLACE_CY = 888 / 1080
+PLACE_MAX_H = 80 / 1080         # a tall logo is capped at this height instead of filling the middle of the picture
 MAX_COVERAGE = 0.35            # more visible than this = the key failed (the green was not removed)
 MIN_COVERAGE = 0.00005         # nothing visible = nothing to overlay
 MAX_REGIONS = 4
 IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+VID_EXT = (".mp4", ".mov", ".webm", ".mkv")
 
 
 def ycc(a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -39,16 +42,24 @@ def ycc(a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
 
 
+def screen_channel(key: np.ndarray) -> int | None:
+    """1 = a green screen, 2 = a blue screen, None = neither."""
+    for c in (1, 2):
+        if all(key[c] > key[o] + 40 for o in (0, 1, 2) if o != c):
+            return c
+    return None
+
+
 def find_key(a: np.ndarray) -> np.ndarray:
-    """The green screen colour = the most common colour of the image."""
+    """The screen colour = the most common colour of the image; it has to be green or blue."""
     q = (a // 8).astype(np.int32)
     code = q[..., 0] * 1024 + q[..., 1] * 32 + q[..., 2]
     vals, counts = np.unique(code.ravel(), return_counts=True)
     top = vals[counts.argmax()]
     m = code == top
     key = a[m].mean(axis=0, dtype=np.float64)
-    if not (key[1] > key[0] + 40 and key[1] > key[2] + 40):
-        raise ValueError(f"the most common colour of the watermark image is not green ({int(key[0])},{int(key[1])},{int(key[2])})")
+    if screen_channel(key) is None:
+        raise ValueError(f"the watermark image has no green or blue screen and no transparency (most common colour {int(key[0])},{int(key[1])},{int(key[2])})")
     return key
 
 
@@ -68,15 +79,17 @@ def crop_to_green(a: np.ndarray, key: np.ndarray) -> tuple[np.ndarray, tuple[int
 
 
 def key_out(a: np.ndarray, key: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(foreground colours 0-255, alpha 0-1). Alpha comes from how much greener than red/blue a pixel is, so a half-transparent
-    black shadow on the screen becomes half-transparent BLACK (a distance-to-green key kept it as solid dark green: the green
-    outline of 26 Dec). Then the screen colour is taken out of partly covered pixels and no pixel stays greener than it is red or blue."""
-    excess = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
-    full = key[1] - max(key[0], key[2])
+    """(foreground colours 0-255, alpha 0-1). Alpha comes from how much greener (bluer) than the other two colours a pixel is, so a
+    half-transparent black shadow on the screen becomes half-transparent BLACK (a distance-to-green key kept it as solid dark
+    green: the green outline of 26 Dec). Then the screen colour is taken out of partly covered pixels."""
+    c = screen_channel(key)
+    o = [i for i in (0, 1, 2) if i != c]
+    excess = a[..., c] - np.maximum(a[..., o[0]], a[..., o[1]])
+    full = key[c] - max(key[o[0]], key[o[1]])
     al = np.clip(1.0 - excess / full, 0.0, 1.0)
     al = np.clip((al - 0.06) / 0.90, 0.0, 1.0)                              # clean up edge: screen noise to 0, solid to 1
     fg = np.clip((a - (1 - al)[..., None] * key) / np.maximum(al, 0.05)[..., None], 0, 255)
-    fg[..., 1] = np.minimum(fg[..., 1], np.maximum(fg[..., 0], fg[..., 2]))  # no green spill
+    fg[..., c] = np.minimum(fg[..., c], np.maximum(fg[..., o[0]], fg[..., o[1]]))  # no screen-colour spill
     return fg, al
 
 
@@ -88,7 +101,7 @@ def place(fg: np.ndarray, al: np.ndarray, cw: int, ch: int) -> tuple[np.ndarray,
     if len(rows) == 0 or len(cols) == 0:
         raise ValueError("nothing is left of the watermark image after keying out the green")
     bx0, bx1, by0, by1 = cols[0], cols[-1] + 1, rows[0], rows[-1] + 1
-    sc = PLACE_W * cw / (bx1 - bx0)
+    sc = min(PLACE_W * cw / (bx1 - bx0), PLACE_MAX_H * ch / (by1 - by0))
     size = (max(1, round(al.shape[1] * sc)), max(1, round(al.shape[0] * sc)))
     def rs(x: np.ndarray) -> np.ndarray:
         return np.asarray(Image.fromarray(x.astype(np.float32), "F").resize(size, Image.LANCZOS))
@@ -134,33 +147,50 @@ def regions_of(al: np.ndarray) -> list[dict]:
     return out
 
 
-def prepare(src: str, out_png: str, canvas: tuple[int, int] = (1920, 1080)) -> dict:
-    """Key the watermark image and write watermark_blend.png / .json next to out_png. Raises ValueError with a plain reason."""
-    a = np.asarray(Image.open(src).convert("RGB"), dtype=np.float32)
+def load(src: str) -> tuple[np.ndarray, np.ndarray, str, tuple]:
+    """(colours, alpha, what was done, crop). An image with its own transparency is used as it is; otherwise the screen is keyed."""
+    im = Image.open(src)
+    if "A" in im.mode or "transparency" in im.info:
+        rgba = np.asarray(im.convert("RGBA"), dtype=np.float32)
+        al = rgba[..., 3] / 255.0
+        if float((al < 0.98).mean()) > 0.01:
+            return rgba[..., :3], al, "own transparency", (0, 0, al.shape[1], al.shape[0])
+    a = np.asarray(im.convert("RGB"), dtype=np.float32)
     key = find_key(a)
     a2, box = crop_to_green(a, key)
     fg, al = key_out(a2, key)
+    return fg, al, "#%02x%02x%02x" % tuple(int(min(255, max(0, round(v)))) for v in key), box
+
+
+def prepare(src: str, out_png: str, canvas: tuple[int, int] = (1920, 1080)) -> dict:
+    """Key the watermark image and write watermark_blend.png / .json next to out_png. Raises ValueError with a plain reason."""
+    fg, al, how, box = load(src)
     keyed = float((al > 0.05).mean())                                       # share of the SOURCE image that survives the key
-    if keyed > MAX_COVERAGE:
-        raise ValueError(f"{keyed:.0%} of the watermark image is left after keying: the green was not removed")
+    if keyed > MAX_COVERAGE and how != "own transparency":
+        raise ValueError(f"{keyed:.0%} of the watermark image is left after keying: the screen colour was not removed")
+    with Image.open(src) as im:
+        size = list(im.size)
     FG, AL = place(fg, al, canvas[0], canvas[1])
     cov = float((AL > 0.05).mean())
     if cov < MIN_COVERAGE:
-        raise ValueError("nothing is left of the watermark image after keying out the green")
+        raise ValueError("nothing visible is left of the watermark image")
     blend = 128.0 + AL[..., None] * (FG - 128.0)
     blend = np.where(AL[..., None] < 1e-3, 128.0, blend)
     Image.fromarray(np.clip(np.rint(blend), 0, 255).astype(np.uint8), "RGB").save(out_png, optimize=True)
     ys, xs = np.where(AL > 0.5)
     box_px = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if len(xs) else None
-    info = {"box": box_px, "key": "#%02x%02x%02x" % tuple(int(min(255, max(0, round(v)))) for v in key), "source_crop": list(box), "source_size": [a.shape[1], a.shape[0]],
+    info = {"box": box_px, "key": how, "source_crop": list(box), "source_size": size,
             "coverage": round(cov, 5), "opacity": OPACITY, "regions": regions_of(AL), "canvas": list(canvas)}
     json.dump(info, open(os.path.splitext(out_png)[0] + ".json", "w"), indent=1)
     return info
 
 
 def blend_filter(info: dict, base: str = "base", wm: str = "wm", out: str = "vwm") -> str:
-    """FFmpeg filter_complex part: [base] (yuv420p video) and [wm] (the PNG stream) -> [out], Overlay blend only inside the regions.
-    A is the video pixel, B the watermark pixel (128 = neutral). Overlay decides on the video pixel (CapCut / Photoshop)."""
+    """FFmpeg filter_complex part: [base] (yuv420p video) and [wm] (the PNG stream) -> [out].
+    Overlay blend is computed in RGB (A = video pixel, B = watermark pixel, 128 = neutral; Overlay decides on the video pixel, like
+    CapCut / Photoshop), but the RGB picture is never put back: only the DIFFERENCE the watermark makes is added to the untouched
+    video (result = video + (blended - same pixels converted the same way without the watermark)). Converting a whole patch to
+    RGB and back shifted its brightness by up to 7 levels, which showed as a pale box around the lettering (27 Dec 2026)."""
     regs = info["regions"]
     n = len(regs)
     o = info.get("opacity", OPACITY)
@@ -170,9 +200,13 @@ def blend_filter(info: dict, base: str = "base", wm: str = "wm", out: str = "vwm
     cur = "b_all"
     for i, r in enumerate(regs):
         c = f"{r['w']}:{r['h']}:{r['x']}:{r['y']}"
-        parts.append(f"[b{i}]crop={c},format=gbrp[bc{i}]")
+        parts.append(f"[b{i}]crop={c},format=yuv420p,split[orig{i}][conv{i}]")
+        parts.append(f"[conv{i}]format=gbrp,split[rgb{i}][rgbk{i}]")
         parts.append(f"[w{i}]crop={c},format=gbrp[wc{i}]")
-        parts.append(f"[bc{i}][wc{i}]blend=all_expr='{expr}':shortest=1,format=yuv420p[o{i}]")
+        parts.append(f"[rgb{i}][wc{i}]blend=all_expr='{expr}':shortest=1,format=yuv420p[marked{i}]")
+        parts.append(f"[rgbk{i}]format=yuv420p[same{i}]")
+        parts.append(f"[marked{i}][same{i}]blend=all_mode=grainextract[delta{i}]")      # marked - same + 128
+        parts.append(f"[orig{i}][delta{i}]blend=all_mode=grainmerge[o{i}]")            # video + delta - 128
         nxt = out if i == n - 1 else f"t{i}"
         parts.append(f"[{cur}][o{i}]overlay={r['x']}:{r['y']}:format=yuv420[{nxt}]")
         cur = nxt
@@ -180,9 +214,17 @@ def blend_filter(info: dict, base: str = "base", wm: str = "wm", out: str = "vwm
 
 
 def pick_image(files: list) -> dict | None:
-    imgs = [f for f in files or [] if int(f.get("size") or 0) > 0
-            and (str(f.get("mime", "")).startswith("image/") or str(f.get("name", "")).lower().endswith(IMG_EXT))]
-    return max(imgs, key=lambda f: f.get("modified", 0)) if imgs else None
+    """The newest picture or video in the folder (a video is used as a still picture)."""
+    ok = [f for f in files or [] if int(f.get("size") or 0) > 0
+          and (str(f.get("mime", "")).startswith(("image/", "video/")) or str(f.get("name", "")).lower().endswith(IMG_EXT + VID_EXT))]
+    return max(ok, key=lambda f: f.get("modified", 0)) if ok else None
+
+
+def still_from_video(path: str, out_png: str) -> str:
+    """The middle frame of a watermark video (keeps its transparency if it has any)."""
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], text=True).strip())
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{dur / 2:.2f}", "-i", path, "-frames:v", "1", out_png], check=True)
+    return out_png
 
 
 def apply(workdir: str, listing: list | None = None) -> str:
@@ -195,16 +237,19 @@ def apply(workdir: str, listing: list | None = None) -> str:
         listing = r["watermark"]
     f = pick_image(listing)
     if not f:
-        return "skipped: no image in the Drive folder 'Watermark' next to 'resources'"
+        return "skipped: no picture or video in the Drive folder 'Watermark' next to 'resources'"
     import end_screen as ES
     os.makedirs(workdir, exist_ok=True)
-    dest = os.path.join(workdir, "watermark_src" + (os.path.splitext(f["name"])[1].lower() or ".jpg"))
+    ext = os.path.splitext(f["name"])[1].lower() or ".jpg"
+    dest = os.path.join(workdir, "watermark_src" + ext)
     ES.download(f, dest)
+    if str(f.get("mime", "")).startswith("video/") or ext in VID_EXT:
+        dest = still_from_video(dest, os.path.join(workdir, "watermark_still.png"))
     info = prepare(dest, os.path.join(workdir, "watermark_blend.png"))
     where = ", ".join(f"{r['w']}x{r['h']} at {r['x']},{r['y']}" for r in info["regions"])
     b = info["box"]
     at = f"{b[2] - b[0]}x{b[3] - b[1]} px centred at {(b[0] + b[2]) // 2},{(b[1] + b[3]) // 2}" if b else where
-    return (f"used '{f['name']}': green {info['key']}, lettering {at} (bottom centre), Overlay blend {int(info['opacity'] * 100)} percent")
+    return (f"used '{f['name']}': key {info['key']}, watermark {at} (bottom centre), Overlay blend {int(info['opacity'] * 100)} percent")
 
 
 if __name__ == "__main__":

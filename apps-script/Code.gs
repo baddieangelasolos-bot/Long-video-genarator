@@ -204,7 +204,7 @@ function listWatermark_() {
   while (it.hasNext() && n < 50) {
     var f = it.next(); n++;
     var mime = String(f.getMimeType());
-    if (mime.indexOf('image/') !== 0) { continue; }
+    if (mime.indexOf('image/') !== 0 && mime.indexOf('video/') !== 0) { continue; }
     out.push({ id: f.getId(), name: f.getName(), size: f.getSize(), mime: mime, modified: f.getLastUpdated().getTime() });
   }
   return out;

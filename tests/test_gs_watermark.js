@@ -9,7 +9,7 @@ const ctx={Logger:{log(){}},PropertiesService:{getScriptProperties:()=>({getProp
  ContentService:{createTextOutput:t=>({t,setMimeType(){return this}}),MimeType:{JSON:1}},MailApp:{},Session:{},CacheService:{},ScriptApp:{},Utilities:{},UrlFetchApp:{}};
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/Code.gs','utf8'),ctx);
 const r=JSON.parse(JSON.stringify(ctx.listWatermark_()));
-chk('folder found by trimmed name, images only',r.length===1&&r[0].id==='w1'&&r[0].size===112467&&r[0].modified===5&&r[0].mime==='image/jpeg');
+chk('folder found by trimmed name, pictures and videos only',r.length===2&&r[0].id==='w1'&&r[0].size===112467&&r[0].modified===5&&r[0].mime==='image/jpeg');
 root.getFolders=()=>it([folder('resources')]);
 chk('no Watermark folder -> empty list',JSON.parse(JSON.stringify(ctx.listWatermark_())).length===0);
 console.log(`\n${pass}/${tot} passed`); process.exit(pass===tot?0:1);

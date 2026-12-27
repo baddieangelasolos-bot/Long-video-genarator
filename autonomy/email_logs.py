@@ -61,7 +61,7 @@ def main():
     problem=job!='success' or outc!='success' or exp_failed
     if not problem and os.environ.get('EMAIL_LOGS_ALWAYS','1')=='0': print('[email_logs] run was clean and EMAIL_LOGS_ALWAYS=0, nothing to send'); return 0
     user,pw=os.environ.get('MAIL_USER'),os.environ.get('MAIL_APP_PASSWORD'); to=os.environ.get('MAIL_TO') or user
-    files=sorted(set(glob.glob(W+'/*.log')+glob.glob(W+'/build/*.log')+glob.glob(W+'/analysis/*.json')+glob.glob(W+'/proposals/*')+glob.glob(W+'/build/timeline.json')+glob.glob(W+'/build/*.report.json')+glob.glob(W+'/shots/*_rows.json')))
+    files=sorted(set(glob.glob(W+'/*.log')+glob.glob(W+'/build/*.log')+glob.glob(W+'/analysis/*.json')+glob.glob(W+'/analysis/mediainfo.txt')+glob.glob(W+'/proposals/*')+glob.glob(W+'/build/timeline.json')+glob.glob(W+'/build/*.report.json')+glob.glob(W+'/shots/*_rows.json')))
     buf=io.BytesIO(); n=0
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         for f in files:

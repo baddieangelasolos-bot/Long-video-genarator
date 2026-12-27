@@ -102,7 +102,7 @@ See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). In short:
 ```bash
 pip install -r requirements.txt        # plus FFmpeg
 python -m unittest tests.test_v2_detailed_labels tests.test_v52_fixes tests.test_brain_rule tests.test_v31_labelling \
-       tests.test_repair_regression tests.test_v3_rules tests.test_email_logs tests.test_fallback_chains
+       tests.test_repair_regression tests.test_v3_rules tests.test_email_logs tests.test_fallback_chains tests.test_render_report
 PYTHONPATH=autonomy python tests/test_router_video.py
 python -m unittest tests.test_pipeline   # renders real test videos; the beat-snap test needs librosa
 ```

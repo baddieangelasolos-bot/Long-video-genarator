@@ -100,9 +100,58 @@ class TestPrepare(unittest.TestCase):
     def test_pick_image(self):
         files = [{"id": "a", "name": "old.jpg", "size": 5, "mime": "image/jpeg", "modified": 1},
                  {"id": "b", "name": "new.png", "size": 5, "mime": "image/png", "modified": 9},
-                 {"id": "c", "name": "x.mp4", "size": 5, "mime": "video/mp4", "modified": 99}]
-        self.assertEqual(WO.pick_image(files)["id"], "b")
+                 {"id": "c", "name": "x.mp4", "size": 5, "mime": "video/mp4", "modified": 99},
+                 {"id": "d", "name": "notes.txt", "size": 5, "mime": "text/plain", "modified": 100}]
+        self.assertEqual(WO.pick_image(files)["id"], "c")            # newest picture or video; other files are ignored
         self.assertIsNone(WO.pick_image([]))
+
+
+class TestAnyWatermark(unittest.TestCase):
+    """The owner may put any watermark in the folder: it gets the same place, size and blend."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.t = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def box_of(self, path):
+        info = WO.prepare(str(path), str(self.t / "out.png"))
+        x0, y0, x1, y1 = info["box"]
+        return info, x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2
+
+    def test_transparent_png_and_blue_screen(self):
+        im = Image.new("RGBA", (800, 300), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((400, 150), "NEW NAME", font=font(100), fill=(255, 255, 255, 255), anchor="mm")
+        im.save(self.t / "a.png")
+        blue = Image.new("RGB", (800, 300), (20, 30, 245))
+        ImageDraw.Draw(blue).text((400, 150), "NEW NAME", font=font(100), fill=(255, 255, 255), anchor="mm")
+        blue.save(self.t / "b.jpg", quality=92)
+        for p, how in ((self.t / "a.png", "own transparency"), (self.t / "b.jpg", "#")):
+            info, w, h, cx, cy = self.box_of(p)
+            self.assertIn(how, info["key"])
+            self.assertAlmostEqual(w, 169, delta=5)
+            self.assertAlmostEqual(cx, 960, delta=3)
+            self.assertAlmostEqual(cy, 888, delta=3)
+
+    def test_a_square_logo_stays_small(self):
+        im = Image.new("RGB", (900, 900), GREEN)
+        ImageDraw.Draw(im).ellipse([250, 250, 650, 650], fill=(255, 255, 255))
+        im.save(self.t / "logo.jpg", quality=92)
+        _, w, h, cx, cy = self.box_of(self.t / "logo.jpg")
+        self.assertLessEqual(h, 82)
+        self.assertAlmostEqual(w, h, delta=3)
+        self.assertAlmostEqual(cy, 888, delta=3)
+
+    def test_a_video_in_the_folder_is_used_as_a_still(self):
+        make_image(self.t / "wm.jpg")
+        ff("-loop", "1", "-i", str(self.t / "wm.jpg"), "-t", "2", "-vf", "scale=1220:676", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "10", str(self.t / "wm.mp4"))
+        self.assertEqual(WO.pick_image([{"name": "a.jpg", "mime": "image/jpeg", "size": 1, "modified": 1},
+                                        {"name": "b.mp4", "mime": "video/mp4", "size": 1, "modified": 2}])["name"], "b.mp4")
+        _, w, _, cx, cy = self.box_of(WO.still_from_video(str(self.t / "wm.mp4"), str(self.t / "still.png")))
+        self.assertAlmostEqual(w, 169, delta=5)
+        self.assertAlmostEqual(cy, 888, delta=4)
 
 
 class TestRender(unittest.TestCase):
@@ -144,6 +193,33 @@ class TestRender(unittest.TestCase):
             exp = va + 0.7 * (exp - va)
             err = np.abs(b[sel] - exp)
             self.assertLess(np.median(err), 6)
+
+    def test_no_box_where_there_is_no_lettering(self):
+        """27 Dec 2026: a pale rectangle showed around the lettering. Where the watermark is empty the picture must be untouched."""
+        with tempfile.TemporaryDirectory() as td:
+            t = Path(td)
+            make_image(t / "wm.jpg")
+            info = WO.prepare(str(t / "wm.jpg"), str(t / "wm.png"))
+            info["png"] = str(t / "wm.png")
+            spec = json.load(open(ROOT / "config" / "master_rendering_template.json"))["render_spec"]
+            spec["video"].update({"preset": "ultrafast", "crf": 0, "profile": "high444"})
+            clear = (np.asarray(Image.open(t / "wm.png")) == 128).all(axis=2)
+            r = info["regions"][0]
+            region = np.zeros((1080, 1920), bool)
+            region[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]] = True
+            shot = {"shot_id": "s1", "source_video_file": "src.mp4", "trim_start": 0.2, "speed_multiplier": 1.0}
+            for i, colour in enumerate(("0x3a1418", "0x6a8a40", "0xd8d4c8")):
+                ff("-f", "lavfi", "-i", f"color=c={colour}:size=1920x1080:rate=30:duration=2", "-vf", "noise=alls=30:allf=t",
+                   "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", str(t / f"src{i}.mp4"))
+                luma = []
+                for j, wm in enumerate((None, info)):
+                    seg = RV.render_clip(10 * i + j, shot, 3, t / f"src{i}.mp4", False, spec, t, wm)
+                    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(seg), "-frames:v", "1", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"],
+                                         capture_output=True, check=True).stdout
+                    luma.append(np.frombuffer(raw, np.uint8)[:1920 * 1080].reshape(1080, 1920).astype(int))
+                diff = np.abs(luma[1] - luma[0])
+                self.assertEqual(diff[region & clear].max(), 0, colour)        # no box
+                self.assertGreater(diff[region & ~clear].max(), 8, colour)     # the lettering is still there
 
 
 if __name__ == "__main__":

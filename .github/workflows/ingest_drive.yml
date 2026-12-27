@@ -67,7 +67,7 @@ jobs:
       - name: System tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg patch fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg patch fonts-dejavu-core mediainfo
           ffmpeg -version | head -1
       - name: Python packages
         run: pip install -r requirements.txt

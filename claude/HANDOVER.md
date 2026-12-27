@@ -26,6 +26,7 @@ The owner's screen recording of the run #58 video showed (1) ghost frames at abo
 - 23 Dec: **Apps Script auto-deploy**: `apps-script/Code.gs` (moved from `docs/Code_v2_upload.gs`) is deployed to the real Apps Script project by the workflow `Deploy to Google Apps Script` (clasp, like the youtube-shorts-workflow repo). The owner added the secrets (CLASPRC_JSON, SCRIPT_ID) on 23 Dec and the workflow ran for real: success (run 51271844884, started by hand with the API), so the Apps Script project now holds the end screen code. The owner said all hand steps were done.
 
 - 27 Dec: **watermark corrected** (`autonomy/watermark_overlay.py`, `PLACE_*`): small, bottom centre, no green; see KNOWLEDGE.md. Sample from real footage matched his CapCut preview; he has not judged it yet.
+- 27 Dec: pale box fixed; any picture or video in `Watermark` works (Apps Script lists videos now); read-only stage `render_report` (MediaInfo, PySceneDetect) after the end screen; skills in `claude/skills/`. Not yet seen in a full run.
 
 - 26 Dec: **end screen fix** (time base; see KNOWLEDGE.md). Checked on the real clip on a GitHub runner (old join: 4.5 s of picture in a 14.6 s file; new: 14.55 s); not yet seen in a real video.
 - 26 Dec: **fallback chains** with Groq and Kilo, one per step (`docs/FALLBACK_CHAINS.md`); `gemini-4-helium` added as the brain's first model, nothing removed; Helium and Hydrogen last for identify and labelling. The owner asked only for a SUGGESTED planner order beyond that: do not apply it unless he says so.

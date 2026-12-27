@@ -23,3 +23,5 @@ Other documents: `docs/README.md` (index of the project docs), `docs/RENDERING_T
 
 ## Working style in one paragraph
 Short replies, answer first, one question at a time. The owner reads on a phone. Diagnose before changing; when the owner says "tell me first", give cause and fix and wait for approval. Every push is ONE commit with ALL changed files, verified in a fresh clone. Never store or print the token. Never change `config/master_rendering_template.json` or merge test branches unless the owner says so. Say plainly what you did not do or could not verify.
+
+Before changing anything in the rendering, read `claude/skills/video-render/SKILL.md`.
