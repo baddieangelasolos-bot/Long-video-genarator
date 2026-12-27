@@ -191,3 +191,21 @@ annotations. Sources: [Groq rate limits](https://console.groq.com/docs/rate-limi
 [Kilo Gateway models](https://kilo.ai/docs/gateway/models-and-providers),
 [Gemini Helium announcement](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/).
 Free models can keep what they are sent (here: footage sheets and player names).
+
+## At a glance
+
+Short form of the lists above (26 Dec 2026). Numbers are Gemini Flash versions. Qwen, 120B and 20B are Groq; Particle,
+Nemotron, Omni and Solar are Kilo. "End" = Flash-latest, Flash-Lite-latest, Helium, Hydrogen, 2.5 Flash, 2.5 Pro, 2.5 Lite.
+
+- **Identify:** 3.8 › 3.7 › 3.6 › 3.5 › 3-preview › Qwen › 3.5 Lite › 3.1 Lite › Particle › Gemma 31B › Gemma 26B › Nemotron VL › End
+- **Labelling:** 3.8 › 3.7 › 3.6 › 3-preview › 3.5 › 3.5 Lite › 3.1 Lite › Qwen › Particle › Gemma 31B › Gemma 26B › Nemotron VL › End
+- **Grouping:** 3.8 › 3.7 › 120B › 3.6 › 3.5 › 3-preview › 3.5 Lite › 3.1 Lite › Qwen › 20B › Nemotron VL › Solar › Omni › Gemma 31B › Gemma 26B › End
+- **Mechanic (error fixer):** Helium › Hydrogen › 3.8 › 3.7 › 120B › 3.6 › Particle › 3.5 › 3-preview › Qwen › 3.5 Lite › 3.1 Lite › 20B › Nemotron VL › Omni › Solar › Gemma 31B › Gemma 26B › Flash-latest › Flash-Lite-latest › 2.5 models
+- **Reference video:** 3.8 › 3.7 › 3.6 › 3.5 › 3-preview › 3.5 Lite › 3.1 Lite › End
+
+**Planner:** only Helium was added, as primary, since it beats Hydrogen on Google's own tests (`gemini-4-helium`; it was
+usually faster than `gemini-helium`, though busy once).
+
+**Suggested planner order, NOT applied** (change only if the owner asks): Helium › Hydrogen › 3.8 › 3.7 › 3.6 › 3.5 ›
+3-preview › 3.5 Lite › 3.1 Lite › Gemma 31B › Gemma 26B › the two latest aliases. Drop the 1.5 and 2.x entries; skip Groq
+(the planner's prompt is too big for its free limit).

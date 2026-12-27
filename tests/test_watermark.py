@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "autonomy"))
@@ -26,13 +26,15 @@ def font(n):
         return ImageFont.load_default(n)
 
 
-def make_image(path, size=(1920, 1080), bars=0):
-    """Green screen, bold white text top right, faint text bottom centre (like the owner's watermark)."""
+def make_image(path, size=(1220, 676), bars=0):
+    """Green screen with white lettering and a soft black shadow in the middle, like the owner's watermark image."""
     w, h = size
+    f = font(110)
     im = Image.new("RGB", (w, h), GREEN)
-    d = ImageDraw.Draw(im)
-    d.text((w - 330, 40), "MAZIC MESSI", font=font(36), fill=(255, 255, 255))
-    d.text((w // 2 - 120, h - 90), "MAZIC MESSI", font=font(28), fill=(150, 215, 110))
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).text((w // 2, h // 2), "MAZIC MESSI", font=f, fill=200, anchor="mm", stroke_width=6, stroke_fill=200)
+    im.paste((0, 0, 0), (0, 0), mask.filter(ImageFilter.GaussianBlur(8)))
+    ImageDraw.Draw(im).text((w // 2, h // 2), "MAZIC MESSI", font=f, fill=(255, 255, 255), anchor="mm")
     if bars:
         big = Image.new("RGB", (w + 2 * bars, h + 2 * bars), (0, 0, 0))
         big.paste(im, (bars, bars))
@@ -52,31 +54,37 @@ class TestPrepare(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_key_and_regions(self):
-        make_image(self.t / "wm.jpg")
-        info = WO.prepare(str(self.t / "wm.jpg"), str(self.t / "wm.png"))
-        self.assertTrue(info["key"].startswith("#2b") or info["key"].startswith("#2a") or info["key"].startswith("#2c"), info["key"])
-        self.assertEqual(len(info["regions"]), 2)
-        self.assertLess(info["coverage"], 0.02)
-        png = np.asarray(Image.open(self.t / "wm.png"))
+    def test_small_at_the_bottom_centre_like_the_capcut_project(self):
+        for name, size in (("a", (1220, 676)), ("b", (2440, 1000))):         # another screenshot shape: same spot, same size
+            make_image(self.t / f"{name}.jpg", size=size)
+            info = WO.prepare(str(self.t / f"{name}.jpg"), str(self.t / f"{name}.png"))
+            x0, y0, x1, y1 = info["box"]
+            self.assertAlmostEqual(x1 - x0, 169, delta=4)
+            self.assertAlmostEqual((x0 + x1) / 2, 960, delta=3)
+            self.assertAlmostEqual((y0 + y1) / 2, 888, delta=3)
+            self.assertEqual(len(info["regions"]), 1)
+        png = np.asarray(Image.open(self.t / "a.png")).astype(int)
         self.assertEqual(png.shape, (1080, 1920, 3))
+        r = info = WO.prepare(str(self.t / "a.jpg"), str(self.t / "a.png"))["regions"][0]
         mask = np.zeros((1080, 1920), bool)
-        for r in info["regions"]:
-            self.assertTrue(r["x"] % 2 == 0 and r["y"] % 2 == 0 and r["w"] % 2 == 0 and r["h"] % 2 == 0)
-            mask[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]] = True
-        self.assertTrue((png[~mask] == 128).all(), "everything outside the regions must be neutral grey")
-        top = min(info["regions"], key=lambda r: r["y"])
-        self.assertGreater(top["x"], 1500)
-        self.assertLess(top["y"], 120)                                   # bold text sits top right
-        self.assertGreater(png[top["y"]:top["y"] + top["h"], top["x"]:top["x"] + top["w"]].max(), 240)   # white stays white
-        self.assertLess(abs(int(png[..., 1].astype(int).max()) - 255), 256)
+        self.assertTrue(r["x"] % 2 == 0 and r["y"] % 2 == 0 and r["w"] % 2 == 0 and r["h"] % 2 == 0)
+        mask[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]] = True
+        self.assertTrue((png[~mask] == 128).all(), "everything outside the region must be neutral grey")
+        self.assertGreater(png.max(), 240)                                  # white stays white
+
+    def test_no_green_is_left_and_the_shadow_turns_black(self):
+        make_image(self.t / "wm.jpg")
+        WO.prepare(str(self.t / "wm.jpg"), str(self.t / "wm.png"))
+        png = np.asarray(Image.open(self.t / "wm.png")).astype(int)
+        self.assertLessEqual((png[..., 1] - np.maximum(png[..., 0], png[..., 2])).max(), 4)
+        self.assertLess(png.min(), 100)                                     # the dark shadow is still there
 
     def test_black_borders_are_cut_away(self):
         make_image(self.t / "a.jpg")
         make_image(self.t / "b.jpg", size=(1920, 1080), bars=60)
         a = WO.prepare(str(self.t / "a.jpg"), str(self.t / "a.png"))
         b = WO.prepare(str(self.t / "b.jpg"), str(self.t / "b.png"))
-        self.assertEqual(len(b["regions"]), 2)
+        self.assertEqual(len(b["regions"]), 1)
         for ra, rb in zip(a["regions"], b["regions"]):
             for k in ("x", "y"):
                 self.assertLess(abs(ra[k] - rb[k]), 12)
@@ -104,7 +112,7 @@ class TestRender(unittest.TestCase):
             make_image(t / "wm.jpg")
             info = WO.prepare(str(t / "wm.jpg"), str(t / "wm.png"))
             info["png"] = str(t / "wm.png")
-            ff("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=3", "-f", "lavfi", "-i", "anullsrc", "-t", "3", "-c:v", "libx264", str(t / "src.mp4"))
+            ff("-f", "lavfi", "-i", "color=c=0x6a8a40:size=1280x720:rate=30:duration=3", "-f", "lavfi", "-i", "anullsrc", "-t", "3", "-c:v", "libx264", str(t / "src.mp4"))
             spec = json.load(open(ROOT / "config" / "master_rendering_template.json"))["render_spec"]
             spec["video"].update({"preset": "ultrafast", "crf": 0, "profile": "high444"})      # lossless: compares the filter, not encoder noise
             shot = {"shot_id": "s1", "source_video_file": "src.mp4", "trim_start": 0.2, "speed_multiplier": 1.0}
@@ -129,7 +137,8 @@ class TestRender(unittest.TestCase):
             self.assertGreater(inside.max(), 40, "the watermark must be visible")
             # formula check on solid white watermark pixels: video v -> v + 0.7 * (overlay(v, 255) - v)
             png = np.asarray(Image.open(t / "wm.png")).astype(int)
-            sel = (png == 255).all(axis=2) & mask
+            sel = (png >= 250).all(axis=2) & mask
+            self.assertGreater(sel.sum(), 100)
             va = a[sel]
             exp = np.where(va < 128, 2 * va, 255)
             exp = va + 0.7 * (exp - va)

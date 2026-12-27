@@ -5,6 +5,17 @@
 - The owner gives you a fine-grained GitHub token in the chat (it starts with `github_pat_`). It is needed to **push**. Scope needed: Contents read and write for this repository (plus Workflows only if you must change `.github/workflows/*`).
 - **The token is never written anywhere**: not in a file, commit, git config, memory, log or reply. Do not echo it in commands whose output you show. Remind the owner to revoke it when the job is done.
 
+## Apps connected in the owner's Claude chat (checked 27 Dec 2026)
+| App | Used for in this project |
+|---|---|
+| Gmail | read the run mails; `pipeline-logs.zip` is attached to them |
+| Google Drive | look at the project folders (footage, `Watermark`, `End screen`, outputs) |
+| GitHub | repository access (pushes use the owner's token, below) |
+| Make | the "Claude Control Bridge" push scenario (below) |
+| Google Sheets, Vercel, vidIQ | connected, not used by this project |
+
+A new chat may have a different list: ask the connector list rather than assuming.
+
 ## Your sandbox
 - Files are forgotten between turns: clone at the start of work, re-clone if the folder is gone.
 - Network works for github.com, api.github.com, raw.githubusercontent.com, pypi.org, npm, archive.ubuntu.com (apt works, for example `tesseract-ocr`). FFmpeg and Node are installed. Install Python packages with `--break-system-packages`.

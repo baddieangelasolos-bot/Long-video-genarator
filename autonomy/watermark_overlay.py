@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Watermark (26 Dec 2026). The owner's watermark is a green-screen image in the Drive folder 'Watermark' (next to 'resources').
-He builds it in CapCut like this: chroma key on the green (intensity 50 percent, shadow 50, feather 0, clean up edge 100), blend
-mode Overlay at 70 percent, over the whole video, except the end screen.
-This module: (1) downloads the newest image of that folder, (2) keys the green out and writes `watermark_blend.png` (RGB, canvas
-size; 128 grey = nothing: a transparent pixel is exactly neutral for an Overlay blend, and a half-transparent pixel gives exactly the
-result of compositing the overlay at that opacity) and `watermark_blend.json` (key colour, where the visible parts are, opacity),
-(3) gives render_video the FFmpeg filter that blends only those small regions on every clip (pixels elsewhere stay bit-identical).
-The end screen is added after the render, so it never gets the watermark."""
+"""Watermark (26 Dec 2026, placement and key corrected 27 Dec 2026). The owner's watermark is a green-screen image (white
+lettering, soft black shadow) in the Drive folder 'Watermark' next to 'resources'. In CapCut he keys out the green and lays it
+SMALL at the BOTTOM CENTRE with blend mode Overlay at 70 percent, over the whole video except the end screen.
+This module: (1) downloads the newest image of that folder, (2) keys the green out, shrinks and places the lettering where it sits
+in his CapCut project (PLACE_*) and writes `watermark_blend.png` (RGB, canvas size; 128 grey = nothing: a transparent pixel is
+exactly neutral for an Overlay blend, a half-transparent one gives the result of compositing the overlay at that opacity) and
+`watermark_blend.json`, (3) gives render_video the FFmpeg filter that blends only that small region on every clip (pixels elsewhere
+stay bit-identical). The end screen is added after the render, so it never gets the watermark.
+The top-right text in his screen recording is a CapCut text layer, not this image: he asked for the centre one only."""
 from __future__ import annotations
 
 import json
@@ -21,7 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 OPACITY = 0.70                 # CapCut: blend Overlay, slider 70 percent
-KEY_LO, KEY_HI = 24.0, 60.0    # CapCut intensity 50 percent: chroma distance (Cb/Cr, 0-255) from fully removed to fully kept
+SCREEN_NEAR = 24.0             # chroma distance (Cb/Cr, 0-255) within which a pixel is plain green screen (used to cut borders away)
+# Placement, measured from the owner's CapCut screen recording of 27 Dec 2026 by matching the letter shapes (score 0.83).
+# On a 1920x1080 frame the visible lettering with its shadow is 169 px wide and centred at x=960, y=888.
+PLACE_W = 169 / 1920           # width of the visible part, as a share of the frame width
+PLACE_CX = 960 / 1920          # its centre
+PLACE_CY = 888 / 1080
 MAX_COVERAGE = 0.35            # more visible than this = the key failed (the green was not removed)
 MIN_COVERAGE = 0.00005         # nothing visible = nothing to overlay
 MAX_REGIONS = 4
@@ -50,7 +56,7 @@ def crop_to_green(a: np.ndarray, key: np.ndarray) -> tuple[np.ndarray, tuple[int
     """Cut away borders that are not the green screen (a screenshot may have black bars or an interface around it)."""
     cb, cr = ycc(a)
     kcb, kcr = ycc(key.reshape(1, 1, 3))
-    near = np.hypot(cb - kcb[0, 0], cr - kcr[0, 0]) < KEY_LO
+    near = np.hypot(cb - kcb[0, 0], cr - kcr[0, 0]) < SCREEN_NEAR
     rows = np.where(near.mean(axis=1) > 0.5)[0]
     cols = np.where(near.mean(axis=0) > 0.5)[0]
     if len(rows) == 0 or len(cols) == 0:
@@ -62,35 +68,41 @@ def crop_to_green(a: np.ndarray, key: np.ndarray) -> tuple[np.ndarray, tuple[int
 
 
 def key_out(a: np.ndarray, key: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(foreground colours 0-255, alpha 0-1). Edge pixels lose the green they picked up from the screen (clean up edge)."""
-    cb, cr = ycc(a)
-    kcb, kcr = ycc(key.reshape(1, 1, 3))
-    d = np.hypot(cb - kcb[0, 0], cr - kcr[0, 0])
-    al = np.clip((d - KEY_LO) / (KEY_HI - KEY_LO), 0.0, 1.0)
-    al = al * al * (3 - 2 * al)                                            # smooth step
-    fg = (a - (1 - al)[..., None] * key) / np.maximum(al, 0.05)[..., None]  # remove the screen colour from partly covered pixels
-    return np.clip(fg, 0, 255), al
+    """(foreground colours 0-255, alpha 0-1). Alpha comes from how much greener than red/blue a pixel is, so a half-transparent
+    black shadow on the screen becomes half-transparent BLACK (a distance-to-green key kept it as solid dark green: the green
+    outline of 26 Dec). Then the screen colour is taken out of partly covered pixels and no pixel stays greener than it is red or blue."""
+    excess = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+    full = key[1] - max(key[0], key[2])
+    al = np.clip(1.0 - excess / full, 0.0, 1.0)
+    al = np.clip((al - 0.06) / 0.90, 0.0, 1.0)                              # clean up edge: screen noise to 0, solid to 1
+    fg = np.clip((a - (1 - al)[..., None] * key) / np.maximum(al, 0.05)[..., None], 0, 255)
+    fg[..., 1] = np.minimum(fg[..., 1], np.maximum(fg[..., 0], fg[..., 2]))  # no green spill
+    return fg, al
 
 
-def fit(fg: np.ndarray, al: np.ndarray, cw: int, ch: int) -> tuple[np.ndarray, np.ndarray]:
-    """Scale to the canvas like CapCut's overlay: stretched when the shape matches (within 5 percent), otherwise fitted and centred."""
-    h, w = al.shape
-    pm = fg * al[..., None]
-    def rs(x: np.ndarray, size: tuple[int, int], mode: str) -> np.ndarray:
-        if x.ndim == 2:
-            return np.asarray(Image.fromarray(x.astype(np.float32), "F").resize(size, Image.LANCZOS))
-        return np.stack([rs(x[..., i], size, mode) for i in range(x.shape[2])], axis=-1)
-    if abs((w / h) / (cw / ch) - 1) <= 0.05:
-        size, off = (cw, ch), (0, 0)
-    else:
-        sc = min(cw / w, ch / h)
-        size = (max(1, round(w * sc)), max(1, round(h * sc)))
-        off = ((cw - size[0]) // 2, (ch - size[1]) // 2)
-    pm2, al2 = np.clip(rs(pm, size, "pm"), 0, 255), np.clip(rs(al, size, "a"), 0, 1)
+def place(fg: np.ndarray, al: np.ndarray, cw: int, ch: int) -> tuple[np.ndarray, np.ndarray]:
+    """Shrink the lettering to PLACE_W and put its centre at PLACE_CX, PLACE_CY on a cw x ch frame. Sized by what is VISIBLE, so
+    a new screenshot with more or less green around the lettering still lands at the same size and spot."""
+    solid = al > 0.5
+    rows, cols = np.where(solid.sum(axis=1) >= 3)[0], np.where(solid.sum(axis=0) >= 3)[0]
+    if len(rows) == 0 or len(cols) == 0:
+        raise ValueError("nothing is left of the watermark image after keying out the green")
+    bx0, bx1, by0, by1 = cols[0], cols[-1] + 1, rows[0], rows[-1] + 1
+    sc = PLACE_W * cw / (bx1 - bx0)
+    size = (max(1, round(al.shape[1] * sc)), max(1, round(al.shape[0] * sc)))
+    def rs(x: np.ndarray) -> np.ndarray:
+        return np.asarray(Image.fromarray(x.astype(np.float32), "F").resize(size, Image.LANCZOS))
+    pm = np.stack([np.clip(rs(fg[..., i] * al), 0, 255) for i in range(3)], axis=-1)
+    am = np.clip(rs(al), 0, 1)
+    ox = round(PLACE_CX * cw - (bx0 + bx1) / 2 * sc)
+    oy = round(PLACE_CY * ch - (by0 + by1) / 2 * sc)
     PM, AL = np.zeros((ch, cw, 3), np.float32), np.zeros((ch, cw), np.float32)
-    PM[off[1]:off[1] + size[1], off[0]:off[0] + size[0]] = pm2
-    AL[off[1]:off[1] + size[1], off[0]:off[0] + size[0]] = al2
-    FG = np.where(AL[..., None] > 1e-3, PM / np.maximum(AL, 1e-3)[..., None], 0)
+    x0, y0 = max(0, ox), max(0, oy)
+    x1, y1 = min(cw, ox + size[0]), min(ch, oy + size[1])
+    PM[y0:y1, x0:x1] = pm[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+    AL[y0:y1, x0:x1] = am[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+    AL[AL < 0.004] = 0
+    FG = np.where(AL[..., None] > 0, PM / np.maximum(AL, 1e-3)[..., None], 0)
     return np.clip(FG, 0, 255), AL
 
 
@@ -128,16 +140,19 @@ def prepare(src: str, out_png: str, canvas: tuple[int, int] = (1920, 1080)) -> d
     key = find_key(a)
     a2, box = crop_to_green(a, key)
     fg, al = key_out(a2, key)
-    FG, AL = fit(fg, al, canvas[0], canvas[1])
+    keyed = float((al > 0.05).mean())                                       # share of the SOURCE image that survives the key
+    if keyed > MAX_COVERAGE:
+        raise ValueError(f"{keyed:.0%} of the watermark image is left after keying: the green was not removed")
+    FG, AL = place(fg, al, canvas[0], canvas[1])
     cov = float((AL > 0.05).mean())
-    if cov > MAX_COVERAGE:
-        raise ValueError(f"the watermark covers {cov:.0%} of the frame after keying: the green was not removed")
     if cov < MIN_COVERAGE:
         raise ValueError("nothing is left of the watermark image after keying out the green")
     blend = 128.0 + AL[..., None] * (FG - 128.0)
     blend = np.where(AL[..., None] < 1e-3, 128.0, blend)
     Image.fromarray(np.clip(np.rint(blend), 0, 255).astype(np.uint8), "RGB").save(out_png, optimize=True)
-    info = {"key": "#%02x%02x%02x" % tuple(int(min(255, max(0, round(v)))) for v in key), "source_crop": list(box), "source_size": [a.shape[1], a.shape[0]],
+    ys, xs = np.where(AL > 0.5)
+    box_px = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if len(xs) else None
+    info = {"box": box_px, "key": "#%02x%02x%02x" % tuple(int(min(255, max(0, round(v)))) for v in key), "source_crop": list(box), "source_size": [a.shape[1], a.shape[0]],
             "coverage": round(cov, 5), "opacity": OPACITY, "regions": regions_of(AL), "canvas": list(canvas)}
     json.dump(info, open(os.path.splitext(out_png)[0] + ".json", "w"), indent=1)
     return info
@@ -187,8 +202,9 @@ def apply(workdir: str, listing: list | None = None) -> str:
     ES.download(f, dest)
     info = prepare(dest, os.path.join(workdir, "watermark_blend.png"))
     where = ", ".join(f"{r['w']}x{r['h']} at {r['x']},{r['y']}" for r in info["regions"])
-    return (f"used '{f['name']}': green {info['key']}, {info['coverage']:.2%} of the frame stays visible in {len(info['regions'])} "
-            f"place(s) ({where}), Overlay blend {int(info['opacity'] * 100)} percent")
+    b = info["box"]
+    at = f"{b[2] - b[0]}x{b[3] - b[1]} px centred at {(b[0] + b[2]) // 2},{(b[1] + b[3]) // 2}" if b else where
+    return (f"used '{f['name']}': green {info['key']}, lettering {at} (bottom centre), Overlay blend {int(info['opacity'] * 100)} percent")
 
 
 if __name__ == "__main__":
