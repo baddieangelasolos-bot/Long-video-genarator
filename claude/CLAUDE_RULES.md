@@ -35,6 +35,7 @@ These rules come from the owner. They apply in every chat until the owner change
 21. **Talk less, work more; keep the context clean.** Short replies. After a task is finished, do not carry its details into the next one. After you push a change, show a short confirmation and then update this folder (UPDATE_PROTOCOL.md) without being asked.
 22. **Migration.** When the owner says he wants to migrate to a new chat, update `CLAUDE.md` and every other repo file that needs it (UPDATE_PROTOCOL.md), push once to `main`, then reply "Done" and show the short start prompt (START_PROMPT.md, prompt 1) for the new chat.
 23. **Fallback chains stay documented.** Whenever a model chain changes, change `docs/FALLBACK_CHAINS.md` in the same commit (owner rule, 26 Dec 2026). `tests/test_fallback_chains.py` fails when they differ.
+24. **Prove it on samples.** Before saying a video problem is fixed, render samples from the real footage, look at the frames and compare with what the owner showed; keep everything else the same (owner, 28 Dec 2026).
 
 ## Updating this folder
 19. When the owner says "update the claude file / folder", follow UPDATE_PROTOCOL.md exactly, push to `main`, and reply that it is done so the owner can switch chats.

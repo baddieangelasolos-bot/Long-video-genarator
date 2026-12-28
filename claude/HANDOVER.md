@@ -1,55 +1,53 @@
 # Handover: the state of the project
 
-Written 20 Dec 2026, updated 26 Dec 2026 (end screen fix, fallback chains). If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner. The owner updates this file by saying "update the claude folder" (UPDATE_PROTOCOL.md).
+Written 28 Dec 2026 (chat migration in the middle of the glitch fix). If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner.
+
+## START HERE: the unfinished job (the glitch)
+The owner sent a screen recording (28 Dec): a very short clip (about 0.3 s, a green "GAME" backdrop) flashes up just before the trophy clip. In his words: "That very short appearance of that clip before the trophy clip is the problem." He calls such stray clips a **glitch**. He asked for a fix that keeps everything else exactly the same, does not hurt quality, is tested and is checked on samples. **No fix has been made yet.**
+
+**Cause (verified on the real source file):**
+- Run of 27 Dec 23:19 UTC (workflow on `60cf342`; mail "[Video pipeline] SUCCESS..." with `pipeline-logs.zip`), planned by `gemini-3.8-flash`, 38 clips, 87.0 s plus end screen.
+- Its clip 1 (counting from 0; output 2.8 to 6.2 s) is `s01.mp4` from 4.9 to 8.3 s.
+- The source has its own quick dissolve to the next scene at about 8.0 s. The cut detector on `main` (`pipeline/cutq.py`, hard cuts only) treats `s01` 4.8 to 11.77 s as one shot, so the clip ran past the dissolve.
+- The dissolve detector on `v4-testing` (`f405e76`: `pipeline/fullscan.py`, `cutq.py`, `shots.py`) **does find it**: zone 7.72 to 8.32 s, run on the real sources on a GitHub runner.
+
+**Next steps:**
+1. Check by eye the other zones it finds. Two more clips of that video touch one: clip 10 (`s04` 35.8-37.8, zone 35.37-36.0, first 0.2 s) and clip 26 (`s04` 281.0-284.8, zone 281.97-282.68, in the middle). Neither has been looked at. Zones per source: `s01` 1, `s04` 27, `s06` 2, `s07` 1; usable footage after splitting: `s01` 82.7 -> 81.9 s, `s04` 411.4 -> 393.1, `s06` 85.0 -> 83.8, `s07` 536.5 -> 535.6. So `s04` needs a check for false alarms.
+2. Bring only the dissolve detector (those three `pipeline/` files, plus its tests from `tests/test_v4_testing.py`) to `main`. Not the stutter-join part of `v4-testing`: he did not ask for it. Compare the files with `main` first.
+3. Run all tests, render samples of the affected windows from the real source, show him, then push one commit and update this folder.
+
+How to analyse real sources: KNOWLEDGE.md, "Working on the real footage". The temporary branches used were deleted.
 
 ## The project in four lines
 - **Long Video Generator**: turns football clips and one music track from the owner's Google Drive into one long highlight video (1920x1080, 60 fps, length = the audible music), fully automatically on GitHub Actions (workflow `ingest-drive`). Gemini labels the footage and plans the edit under the owner's master rendering template; FFmpeg renders; the result goes back to Drive and the owner gets mails.
 - Repository: `baddieangelasolos-bot/Long-video-genarator` (public). Default branch `main`.
-- The owner starts runs by hand: GitHub > Actions > ingest-drive > Run workflow (there is a "Use workflow from" branch picker). A run takes 45 to 75 minutes.
-- The last real video: run #74 (25 Dec), player LAMINE YAMAL, 2 min 27 s plus end screen, planned by `gemini-4-hydrogen`; success, but its end screen had no picture (fixed since).
+- The owner starts runs by hand: GitHub > Actions > ingest-drive > Run workflow. A run takes roughly 30 to 75 minutes.
+- The run mails carry `pipeline-logs.zip` (timeline, shot rows, build log).
 
-## Versions and branches (the facts)
+## Versions and branches
 | Branch | Commit | What it is | Rule |
 |---|---|---|---|
-| `main` | `fab76cb` (22 Dec) plus the end screen commit after it (`git log` is the truth) | **workflow v2, permanent**. Docs reorganised (`docs/README.md` is the index). | The owner's version. Change it only when approved. |
-| `v4-testing` | `f405e76` | main + two fixes: (1) no ghost frames from cross-dissolves inside source clips (gradual-transition detector in `pipeline/fullscan.py`, `cutq.py`, `shots.py`); (2) no stutter between neighbouring clips of one camera shot (catalog `shot` id, `plan_repair.join_same_shot_stutters`, `W-STUTTER`). 11 tests in `tests/test_v4_testing.py`. | The owner tests it by running the workflow from this branch and decides about merging, personally or by telling you. **Never merge it on your own.** |
-| `v3-testing` | `fd56514` | a separate test version: bus/tunnel clips kept when the target player is "unsure"; Gemini 4 Hydrogen reserved for the brain and the Mechanic (labelling uses other models); a rate limiter for the brain with the owner's real limits and no cap on calls per run. | The owner does not want it merged into `main`. Leave it alone unless asked. |
-| `v1-stable` | `d11a254` | retired old version | Ignore. |
+| `main` | `60cf342` plus this folder update (`git log` is the truth) | workflow v2, permanent, with the changes below | Change only when he asks. |
+| `v4-testing` | `f405e76` | (1) dissolve detector (the glitch fix above); (2) no stutter between neighbouring clips of one camera shot | Do not merge as a whole on your own. |
+| `v3-testing` | `fd56514` | separate test version | He does not want it merged. |
+| `v1-stable` | `d11a254` | retired | Ignore. |
 
-## Why v4-testing exists (so you can explain it in one breath)
-The owner's screen recording of the run #58 video showed (1) ghost frames at about 2:29: a cross-dissolve that is part of the source clip sat inside one cut, because the cut detector (`pipeline/cutq.py`) saw only hard cuts; (2) a stutter at about 2:20: two neighbouring windows of one continuous wide shot placed back to back with a small skip in between. Claude was sure about the first and matched the second from the recording only; run #58's own logs were never seen. If the owner's tests show another kind of timing error, ask for the run's `pipeline-logs.zip`.
-
-## Done on `main` since 20 Dec (owner decisions)
-- 22 Dec: bus, tunnel and dressing-room clips stay when the target player is "unsure" (the outro part of `v3-testing`; only "no" removes them). `v3-testing` itself is unchanged and still not to be merged.
-- 23 Dec: **end screen**: the player's clip from the Drive folder `End screen` (subfolders Ronaldo, Neymar, Messi, Lamine Yamal, `Default or other player`) is added after the music-timed video. Stage `end_screen`, `autonomy/end_screen.py`. The Apps Script update is done (see below). Not verified: that `shareResourceFolders` was run and that each player folder has a clip; the first real run's log line `end screen:` shows it. Not run for real yet; the first real run's log line `end screen:` shows the result.
-
-- 23 Dec: **Apps Script auto-deploy**: `apps-script/Code.gs` (moved from `docs/Code_v2_upload.gs`) is deployed to the real Apps Script project by the workflow `Deploy to Google Apps Script` (clasp, like the youtube-shorts-workflow repo). The owner added the secrets (CLASPRC_JSON, SCRIPT_ID) on 23 Dec and the workflow ran for real: success (run 51271844884, started by hand with the API), so the Apps Script project now holds the end screen code. The owner said all hand steps were done.
-
-- 27 Dec: **watermark corrected** (`autonomy/watermark_overlay.py`, `PLACE_*`): small, bottom centre, no green; see KNOWLEDGE.md. Sample from real footage matched his CapCut preview; he has not judged it yet.
-- 27 Dec: pale box fixed; any picture or video in `Watermark` works (Apps Script lists videos now); read-only stage `render_report` (MediaInfo, PySceneDetect) after the end screen; skills in `claude/skills/`. Not yet seen in a full run.
-
-- 26 Dec: **end screen fix** (time base; see KNOWLEDGE.md). Checked on the real clip on a GitHub runner (old join: 4.5 s of picture in a 14.6 s file; new: 14.55 s); not yet seen in a real video.
-- 26 Dec: **fallback chains** with Groq and Kilo, one per step (`docs/FALLBACK_CHAINS.md`); `gemini-4-helium` added as the brain's first model, nothing removed; Helium and Hydrogen last for identify and labelling. The owner asked only for a SUGGESTED planner order beyond that: do not apply it unless he says so.
+## Done on `main`, 26 to 27 Dec
+- **End screen fix** (video time base). The 27 Dec run added the end screen; he has not commented on it.
+- **Fallback chains** with Groq and Kilo (`docs/FALLBACK_CHAINS.md`); `gemini-4-helium` first for the brain. A further planner order was only SUGGESTED: do not apply it unless he says so.
+- **Watermark**: small, bottom centre, no green, no pale box; any picture or video in the Drive folder `Watermark` is used the same way. He wants only the centre mark, not the top-right text of his CapCut recording. He has not yet said whether he is happy with it.
+- **Render report** stage (read-only; MediaInfo, PySceneDetect) and skills in `claude/skills/`. The box fix and these went out in `60cf342`; the Apps Script deploy succeeded and a run on it succeeded.
 
 ## Open items
-1. **The owner is going to test `v4-testing`** (a few runs from the branch) and will report. Expected feedback: whether ghost frames and stutters are gone; any new problem. Do not merge on your own.
-2. A GitHub token was pasted in the earlier chat and used for pushes. The owner should revoke it (GitHub > Settings > Developer settings > Fine-grained tokens) and give you a fresh one when needed. Remind once, briefly.
-3. Known problems of `main` (workflow v2) that are fixed only in a test branch:
-   - (Fixed on `main` on 26 Dec: Hydrogen was tier 1 for labelling too and ran out before the brain asked.)
-   - (Fixed on `main` on 22 Dec for tunnel-entry and bus/tunnel exits: they stay on "unsure". Labels still differ from run to run, so a clip typed as `celebration` or `after_match` in one run can still be dropped.)
-   - Ghost frames and stutter cuts. Fix: `v4-testing`.
-4. Known and harmless: `tests.test_pipeline` has one failing test (beat snap needs `librosa`; the workflow renders with `--no-beats`). QA sometimes reports "clip boundary without a visible cut" (advisory).
-5. The end screen subfolder `Default or other player` is EMPTY (26 Dec): other players get no end screen until the owner puts a clip there. The four player folders hold the same clip.
-6. `python tests/test_fetch.py` fails in the Claude sandbox on unchanged `main` too (no `music.m4a` in its temp folder); not investigated.
+1. The glitch (top of this file).
+2. The render report of the 27 Dec run said 363 cuts and **318 very short shots** (from 27.37 s, clip 12 = `s07` from 61.6 s). Not checked: it may be a real flicker in that footage or false alarms of the report. On a short real sample the counter was right. Look at the footage before changing anything.
+3. Seen once in that run's log: the three Groq models skipped one request as bigger than 8K tokens/minute (expected for long requests), and `kilo:upstage/solar-mini-4-5-free` answered without `choices` (`KeyError`); the next tier was used.
+4. The GitHub token was pasted in chat several times: he should revoke it and give a fresh one. Remind once, briefly.
+5. The end screen subfolder `Default or other player` was empty (26 Dec): other players get no end screen until a clip is there.
+6. Known and harmless: `tests.test_pipeline` has one failing test (beat snap needs `librosa`); `python tests/test_fetch.py` fails in the Claude sandbox on unchanged code too.
 
-## The owner's real Gemini limits (AI Studio, Free tier, read from the owner's screen recording, 15 Dec 2026)
-See KNOWLEDGE.md. In short: Gemini 4 Hydrogen 5 requests/min, 250K tokens/min, **20 requests/day** (its 28-day peak was 26, over the limit); 3.8 Flash, 3.6 Flash and 3 Flash 5 / 250K / 20; 3.5 and 3.1 Flash Lite 15 / 250K / 500; 2.5 Flash Lite 10 / 250K / 20; Gemma 4 30 / 16K / 14,400; Gemini 2 Flash Lite 0.
-
-## What the owner usually asks for
-- "Look at these logs / this screenshot / this recording and tell me what went wrong" (then: cause, fix, ask approval).
-- "Make a change in branch X" (small, tested, one commit, records in docs).
-- "Explain what this does" (short).
-- "Update the claude folder" (UPDATE_PROTOCOL.md).
+## The owner's real Gemini limits
+See KNOWLEDGE.md (Hydrogen about 20 requests a day; Helium's limit is not known).
 
 ## Where things are
-`claude/BLUEPRINT.md` (repo map), `docs/README.md` (all docs), `config/master_rendering_template.json` (the template), `docs/VERSION_HISTORY.md` (all change records), `docs/STATUS.md` (what was verified on real runs).
+`claude/BLUEPRINT.md` (repo map), `docs/README.md` (all docs), `config/master_rendering_template.json` (the template), `docs/VERSION_HISTORY.md` (change records), `docs/STATUS.md` (what was verified on real runs).

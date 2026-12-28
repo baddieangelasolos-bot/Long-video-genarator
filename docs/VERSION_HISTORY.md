@@ -30,6 +30,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | arrival clips stay on "unsure" | 22 Dec 2026 | bus, tunnel and dressing-room clips are no longer dropped when Gemini cannot confirm the target player (taken from `v3-testing`); only "no" removes them | **current** |
 | end screen picture fix | 26 Dec 2026 | the end screen was joined with a different video time base, so only its sound played (runs of 24 and 25 Dec); the join now matches it and checks the picture length | **current** |
 | fallback chains, Groq and Kilo | 26 Dec 2026 | a chain per step over Gemini, Groq and Kilo ([FALLBACK_CHAINS.md](FALLBACK_CHAINS.md)); Gemini Helium is the brain's first model; Helium and Hydrogen are last for labelling; manual workflow `model-check` | **current** |
+| claude folder updated | 28 Dec 2026 | handover for a new chat: the glitch (a dissolve inside a source clip) is diagnosed, not yet fixed | docs only |
 
 ## How to add a record
 
