@@ -1,6 +1,6 @@
 # Handover: the state of the project
 
-Written 29 Dec 2026. If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner.
+Written 30 Dec 2026. **Current tasks and progress: [TODO.md](TODO.md).** If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner.
 
 ## Last job: the glitch (done 29 Dec 2026)
 The dissolve detector from `v4-testing` is on `main` (`pipeline/fullscan.py`, `cutq.py`, `shots.py`, test `tests/test_dissolve.py`). Checked on the real sources and on before and after samples. **Waiting for:** the owner's next full run and his verdict.
@@ -26,6 +26,7 @@ The dissolve detector from `v4-testing` is on `main` (`pipeline/fullscan.py`, `c
 - **Render report** stage (read-only; MediaInfo, PySceneDetect) and skills in `claude/skills/`. The box fix and these went out in `60cf342`; the Apps Script deploy succeeded and a run on it succeeded.
 
 ## Open items
+0. Same clips repeat across runs: cause found, waiting for approval (TODO.md).
 1. Glitch fix: not yet seen on a full run.
 2. The render report of the 27 Dec run said 363 cuts and **318 very short shots** (from 27.37 s, clip 12 = `s07` from 61.6 s). Not checked: it may be a real flicker in that footage or false alarms of the report. On a short real sample the counter was right. Look at the footage before changing anything.
 3. Seen once in that run's log: the three Groq models skipped one request as bigger than 8K tokens/minute (expected for long requests), and `kilo:upstage/solar-mini-4-5-free` answered without `choices` (`KeyError`); the next tier was used.

@@ -5,6 +5,7 @@ The owner says this before moving to a new chat. Your job: make `claude/` true a
 ## Steps
 1. **Get current.** Fresh clone of `main`; `git log --oneline -10`; `git ls-remote` for every branch and its commit id.
 2. **Collect what changed since this folder was last written** (from this chat, only facts you did or verified):
+   - tasks and progress -> `TODO.md`; files added, moved or repurposed -> `MAP.md`;
    - new standing rules or corrections from the owner -> `CLAUDE_RULES.md` (one numbered rule each, in the owner's words where you can);
    - state: version, branches and their commit ids, what was tested, what the owner is waiting for, open items, known problems, decisions (including what the owner decided NOT to do) -> `HANDOVER.md` (rewrite the table and the open items; change the "Written <date>" line);
    - new or removed files, stages, switches, secrets, models -> `BLUEPRINT.md`;

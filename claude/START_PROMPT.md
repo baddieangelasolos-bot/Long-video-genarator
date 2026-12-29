@@ -16,8 +16,8 @@ I want to migrate.
 
 ## 3. If the new chat did not read the folder
 ```
-Clone the repo with the token, read claude/START_HERE.md and every file it lists, then answer in three lines: the repo state, whether the tests pass, and what you will do next.
+Clone the repo with the token, read claude/START_HERE.md and follow its reading order, then answer in three lines: the repo state, whether the tests pass, and what you will do next.
 ```
 
 ## What the new Claude should do when it sees prompt 1
-Clone the repo, read `claude/START_HERE.md` and the files in its order, run the first-five-minutes checklist, and answer in at most three short lines. If the prompt contains a task, start it under the rules in `CLAUDE_RULES.md` (diagnose first, ask before changing `main`, one commit, verify). If it contains no task, ask "What do you want to do?" and stop.
+Clone the repo, read `claude/START_HERE.md`, follow its reading order, and answer in at most three short lines. If the prompt contains a task, start it under the rules in `CLAUDE_RULES.md` (diagnose first, ask before changing `main`, one commit, verify). If it contains no task, ask "What do you want to do?" and stop.

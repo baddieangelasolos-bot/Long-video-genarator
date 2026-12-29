@@ -33,6 +33,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | claude folder updated | 28 Dec 2026 | handover for a new chat: the glitch (a dissolve inside a source clip) is diagnosed, not yet fixed | docs only |
 | glitch fix (source dissolves) | 29 Dec 2026 | a cross-dissolve or fade inside a source clip is cut out before labelling, so no clip can flash the next scene | **current** |
 | push method | 29 Dec 2026 | owner rule: git with his GitHub token first, the Make bridge as backup; docs and claude folder updated, no code changed | - |
+| claude folder | 30 Dec 2026 | MAP.md and TODO.md added, shorter reading order, context rules; no code changed | - |
 
 ## How to add a record
 

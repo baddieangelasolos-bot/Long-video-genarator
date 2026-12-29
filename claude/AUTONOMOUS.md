@@ -15,12 +15,12 @@
 - Merge a branch into `main`; delete a branch, tag, release or file; change `config/master_rendering_template.json`; change `.github/workflows/*`; reorder the Gemini model chain; add call caps or limits; change secrets or Drive folders.
 
 ## 4. The working loop
-1. **Get current.** Fresh clone, `git log`, compare with HANDOVER.md.
+1. **Get current.** Fresh clone, `git log`, compare with HANDOVER.md, read TODO.md.
 2. **Understand the ask in one pass.** If one fact is missing, ask one short question (with your recommendation). Otherwise go.
-3. **Look before you change.** Read the code you will touch (BLUEPRINT.md says where). For a bug: find the cause in the code and in the evidence the owner gave.
+3. **Look before you change.** Read the code you will touch (MAP.md says where). For a bug: find the cause in the code and in the evidence the owner gave.
 4. **Change small.** Keep the existing style. No drive-by edits.
 5. **Test.** Add or update tests for what you changed. Run the commands below.
-6. **Record.** `docs/VERSION_HISTORY.md` (row and record), `docs/STATUS.md` if the state changed, `claude/HANDOVER.md` only when the owner asks you to update the folder.
+6. **Record.** `docs/VERSION_HISTORY.md` (row and record), `docs/STATUS.md` if the state changed, `claude/TODO.md` always, `claude/HANDOVER.md` when the state changed.
 7. **Push once** (ACCESS_AND_PUSHING.md), **verify** in a fresh clone, **report** in a few lines: what changed, what was verified, what you need from the owner.
 
 ## 5. Test commands

@@ -36,6 +36,8 @@ These rules come from the owner. They apply in every chat until the owner change
 22. **Migration.** When the owner says he wants to migrate to a new chat, update `CLAUDE.md` and every other repo file that needs it (UPDATE_PROTOCOL.md), push once to `main`, then reply "Done" and show the short start prompt (START_PROMPT.md, prompt 1) for the new chat.
 23. **Fallback chains stay documented.** Whenever a model chain changes, change `docs/FALLBACK_CHAINS.md` in the same commit (owner rule, 26 Dec 2026). `tests/test_fallback_chains.py` fails when they differ.
 24. **Prove it on samples.** Before saying a video problem is fixed, render samples from the real footage, look at the frames and compare with what the owner showed; keep everything else the same (owner, 28 Dec 2026).
+25. **Save context (owner, 30 Dec 2026).** Read only what START_HERE.md says, then only the files MAP.md gives for the job. Never read the whole repo or dump large files or logs.
+26. **To-do list (owner, 30 Dec 2026).** Every chat tracks its work in [TODO.md](TODO.md): add the task, keep the next step current, tick it off. Keep MAP.md true when files move.
 
 ## Updating this folder
 19. When the owner says "update the claude file / folder", follow UPDATE_PROTOCOL.md exactly, push to `main`, and reply that it is done so the owner can switch chats.
