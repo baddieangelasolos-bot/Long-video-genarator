@@ -30,6 +30,8 @@ Gemini 2.5 Pro / 2.5 Flash / 1.5 models answer 404 ("no longer available") on th
 
 - **Glitch = a source's own transition inside a clip window.** A quick dissolve in the source is not a hard cut, so `main`'s detector keeps both scenes in one "shot" and a clip can run a few tenths into the next scene (27 Dec run, `s01` about 8.0 s). The `v4-testing` detector finds it.
 - **Working on the real footage** (no Drive access from the sandbox for large files): push a temporary branch whose workflow (owner-only, push trigger) runs `autonomy/fetch_drive.py` with the Apps Script secrets (sources become `s01.mp4`... as in a run), analyses them, and commits the results ENCRYPTED with a throwaway public key (`.gitignore` drops `*.pem`: name it `.txt`). Read numbers from `::notice::` annotations; delete the branch afterwards. Seeking many frames in the 4K sources takes 20 minutes or more; poll in steps under 300 s.
+- **Better way to get real footage out (29 Dec 2026):** the temporary workflow uploads proxies (640x360) and the `full_*.npy` / `gradual_*.npz` files to a DRAFT release (private; nothing goes into git); download the asset with the token, then delete the release and the branch. About 40 minutes for 6.9 GB of sources.
+- **Do not require several candidate frames for a dissolve zone:** the glitch zone itself has only one. Two `s06` zones (35.8, 41.2 s) are hard cuts with one mixed frame; they cost about 1 s and are harmless.
 
 ## 3. How to read a run (the owner sends `pipeline-logs.zip`, or screenshots of the run summary)
 Unzip. Files: `build.log`, `alerts.log`, `analysis/*.json`, `build/timeline.json`, `shots/*_rows.json`. Useful searches in `build.log`:

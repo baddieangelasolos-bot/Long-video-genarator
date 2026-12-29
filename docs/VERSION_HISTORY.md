@@ -31,6 +31,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | end screen picture fix | 26 Dec 2026 | the end screen was joined with a different video time base, so only its sound played (runs of 24 and 25 Dec); the join now matches it and checks the picture length | **current** |
 | fallback chains, Groq and Kilo | 26 Dec 2026 | a chain per step over Gemini, Groq and Kilo ([FALLBACK_CHAINS.md](FALLBACK_CHAINS.md)); Gemini Helium is the brain's first model; Helium and Hydrogen are last for labelling; manual workflow `model-check` | **current** |
 | claude folder updated | 28 Dec 2026 | handover for a new chat: the glitch (a dissolve inside a source clip) is diagnosed, not yet fixed | docs only |
+| glitch fix (source dissolves) | 29 Dec 2026 | a cross-dissolve or fade inside a source clip is cut out before labelling, so no clip can flash the next scene | **current** |
 
 ## How to add a record
 
@@ -143,3 +144,10 @@ When something changes, add one row to the summary and one section below: the da
 - **Safety**: if the folder or image is missing, the image is not green, or the key leaves more than 35 percent of the frame visible, the stage is skipped with a notice and the video is rendered WITHOUT a watermark (SUCCESS WITH WARNINGS). The run log line `watermark:` and the report line `Watermark:` show the key colour, the visible share and where the marks are.
 - **Apps Script** (`apps-script/Code.gs`): `list_sources` also returns `watermark` (images of the `Watermark` folder); `shareResourceFolders` also shares that folder. Deployed by the workflow; run `shareResourceFolders` once afterwards if the folder is not link-shared.
 - **Tests**: `tests/test_watermark.py` (5, real FFmpeg, lossless comparison, Overlay formula check), `tests/test_gs_watermark.js` (2). Old path (`MASTER_RENDER=0`) has no watermark. Not verified on a real run: the keying thresholds are a close match of CapCut's settings; judge the look on the first video.
+
+### Glitch fix (29 Dec 2026)
+- **Owner report**: a very short clip flashes up just before the trophy clip (run of 27 Dec; `s01` about 8.0 s).
+- **Cause**: the source's own cross-dissolve. The cut detector saw hard cuts only, so one "shot" held two scenes.
+- **Change**: the dissolve detector of `v4-testing` is now on `main` (`pipeline/fullscan.py`, `cutq.py`, `shots.py`). The stutter part of that branch is not.
+- **Checked on the real footage**: the old code reproduces the run's rows exactly; the new one finds 31 zones (29 dissolves or fades, 2 hard cuts with one mixed frame); no new row touches a zone; `s02`, `s03`, `s05` are unchanged. Footage lost: `s04` 18.3 s, `s06` 1.2 s, `s07` 0.9 s, `s01` 0.8 s. Three clips of the 27 Dec plan touched a zone (1, 10, 26); samples rendered before and after. Not yet run in a full workflow run.
+- **Test**: `tests/test_dissolve.py` (5).

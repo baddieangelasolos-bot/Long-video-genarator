@@ -1,4 +1,4 @@
-# Status (23 Dec 2026)
+# Status (29 Dec 2026)
 
 **Version**: workflow v2 is the permanent version (owner decision, 14 Dec 2026): detailed labelling and target player only, on `main`. Earlier versions are retired.
 Default path: the master path (`MASTER_RENDER=1`), see [HOW_IT_WORKS.md](HOW_IT_WORKS.md); the rules it follows are in [RENDERING_TEMPLATE.md](RENDERING_TEMPLATE.md); the version records are in [VERSION_HISTORY.md](VERSION_HISTORY.md).
@@ -19,9 +19,10 @@ Earlier test runs halted or failed; their fixes are the v4 and v5 records in [VE
 - Workflow v2 (1 Dec): only the target player's clips: identify reads his shirt number, name and kit; labelling answers per window whether he is the main player; other players' footage is removed before the brain plans. Since 22 Dec: bus, tunnel and dressing-room clips stay when the answer is "unsure" (only "no" removes them).
 - End screen (23 Dec): the player's clip from the Drive folder `End screen` is added after the music-timed video. The Apps Script update ran for real (workflow `Deploy to Google Apps Script`, 23 Dec, success); the end screen itself has not run on a real video yet.
 - Watermark (fixed 27 Dec): the image of the Drive folder `Watermark` is keyed and blended (Overlay 70 percent), small at the bottom centre, on every clip except the end screen. Checked on a short sample rendered from real footage with the real renderer against the owner's CapCut recording; not yet seen in a full run.
+- Glitch fix (29 Dec): dissolves and fades inside source clips are cut out before labelling. Checked on the real sources and short samples; not yet run on a full video.
 
 ## Known and open
-- **Timing problems seen in the video of run #58 (18 Dec 2026, plan by `gemini-flash-lite-latest`)**, found in the owner's screen recording: (1) ghost frames at about 2:29: a cross-dissolve that is part of the source clip ended up inside one cut, because the cut detector (`pipeline/cutq.py`) only sees hard cuts; (2) a jump at about 2:20: two windows of the same continuous wide shot were placed back to back, and no rule forbids that (`E-OVERLAP` only stops overlapping windows, `W-EVENT` is a warning and ignores the same shot). Cause and proposed fixes were sent to the owner; nothing is changed until the owner approves.
+- **Timing problems seen in the video of run #58 (18 Dec 2026, plan by `gemini-flash-lite-latest`)**, found in the owner's screen recording: (1) ghost frames at about 2:29: a cross-dissolve that is part of the source clip ended up inside one cut, because the cut detector (`pipeline/cutq.py`) only sees hard cuts; (2) a jump at about 2:20: two windows of the same continuous wide shot were placed back to back, and no rule forbids that (`E-OVERLAP` only stops overlapping windows, `W-EVENT` is a warning and ignores the same shot). Cause and proposed fixes were sent to the owner; nothing is changed until the owner approves. **Update 29 Dec 2026: (1) is fixed on `main`; (2) the stutter is still only fixed on `v4-testing`.**
 - The owner's latest video (before 1 Dec) showed goals, skills and clips of other players: fixed by the 1 Dec change, not yet checked on a real run.
 - Labelling, identify and the brain share the Gemini free-tier quota of one Google project. Since 26 Dec 2026 Helium and Hydrogen are the last tiers for identify and labelling, so their quota stays for the brain (not yet seen on a real run).
 - Not yet checked by the owner on a full video (27 Dec 2026): the corrected watermark, and the end screen fix (the 27 Dec run used it).
