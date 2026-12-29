@@ -13,7 +13,8 @@ Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
 - `[?]` **Same clips repeat, some good clips are never used** (30 Dec 2026). Cause found, **no code changed**; do not change or push code without his approval.
   - Evidence (run logs, 24 to 29 Dec): about two thirds of the usable seconds in `s01`-`s07` appeared in none of the last 4 videos.
   - Causes: (1) no memory between runs; (2) `catalog_tools.balanced_sample` shows the brain 360 of 413 eligible lines (29 Dec run) and drops lower-rated, shorter ones; (3) tiny intro and outro pools (trophy 1 clip, after_match 7) with strict scene rules; (4) `unsure` clips (34) were not used, clips labelled another player (59) are removed.
-  - Proposed: A) keep a used-clips history in his Drive (through the Apps Script) and prefer never-used clips, in the prompt and as a code rule; B) rotate the prompt sample. Also offer a review sheet of the `unsure` and removed clips. Template unchanged.
+  - How the brain picks (checked in code): one request with the whole list, `temperature` 0.3, no tie-break rule; extra good clips are left out; code after it only moves, trims or drops, never swaps in a better clip.
+  - Proposed: A) used-clips history in his Drive (through the Apps Script), never-used first, in the prompt and as a code rule; B) each run a new seed shuffles whole moments inside each shot type and among equal quality (also rotates the 360 cut); keep a goal's parts together and in time order. Offer a review sheet of `unsure` and removed clips. Template unchanged.
   - Next step on approval: build A and B with tests, compare two planned runs, then push.
 
 ## Open
