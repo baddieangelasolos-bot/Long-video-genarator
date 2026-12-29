@@ -19,7 +19,7 @@ These rules come from the owner. They apply in every chat until the owner change
 12. **Footage, videos, logs and secrets never go into the repository.**
 
 ## Pushing
-13. **ONE commit per push, with ALL changed files.** Never skip a file because it is big. If a push fails, retry; if the Make bridge cannot take it, push with git and the owner's token (ACCESS_AND_PUSHING.md).
+13. **ONE commit per push, with ALL changed files.** Never skip a file because it is big. Push with git and the owner's GitHub token first; the Make bridge is only the backup (owner, 29 Dec 2026). If a push fails, retry, then use the backup (ACCESS_AND_PUSHING.md).
 14. **Test before you push** (AUTONOMOUS.md lists the commands) and run `python3 security/scan_secrets.py`. Never push with a failing test unless it is the known librosa beat-snap test.
 15. **Verify after you push:** fresh clone, compare the changed files byte for byte, rerun the tests, check that `main` (or the branch you meant) points to your commit. Report the commit id.
 

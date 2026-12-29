@@ -8,7 +8,7 @@
 | understand how a run works, step by step | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) |
 | set the workflow up (Apps Script, secrets, Drive folders) and read the mails | [SETUP_GUIDE.md](SETUP_GUIDE.md) |
 | see what works today and what is still open | [STATUS.md](STATUS.md) |
-| push code changes through the Make bridge | [BRIDGE_BATCH.md](BRIDGE_BATCH.md) |
+| push code through the Make bridge (backup method) | [BRIDGE_BATCH.md](BRIDGE_BATCH.md) |
 | find the Apps Script that receives the status mails and uploads the video | [apps-script/Code.gs](../apps-script/Code.gs) |
 | read old notes | [archive/](archive/) |
 | brief a new Claude chat on this project | [../claude/START_HERE.md](../claude/START_HERE.md) |

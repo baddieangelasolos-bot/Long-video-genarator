@@ -20,7 +20,7 @@ A new chat may have a different list: ask the connector list rather than assumin
 - Files are forgotten between turns: clone at the start of work, re-clone if the folder is gone.
 - Network works for github.com, api.github.com, raw.githubusercontent.com, pypi.org, npm, archive.ubuntu.com (apt works, for example `tesseract-ocr`). FFmpeg and Node are installed. Install Python packages with `--break-system-packages`.
 
-## Pushing with git (preferred, any size)
+## Pushing with git and the owner's token (FIRST method, any size)
 ```bash
 git clone -q https://github.com/baddieangelasolos-bot/Long-video-genarator.git && cd Long-video-genarator
 git config user.name "Claude"      # and set user.email to any no-reply address (never write a real e-mail address into a file: the secret scanner flags it)
@@ -33,7 +33,7 @@ git -c http.extraHeader="$H" push -q https://github.com/baddieangelasolos-bot/Lo
 ```
 Pipe push output through `sed "s/$T/***/g"` if you show it. Check `git remote -v` and `.git/config` contain no token.
 
-## Pushing with the Make bridge (when the owner prefers it)
+## Pushing with the Make bridge (BACKUP: no token, or git push fails)
 - Make scenario "Claude Control Bridge", id `8421192`. Call it with the Make tool `scenario_run` (scenarioId `8421192`) or, when it exists, the direct tool `s8421192_claude_control_bridge`.
 - Inputs: `body`, `body2`, `body3`, `lookup_url`, `method`, `url`, `url2`, `url3`. Modes (batch commit, single file, new branch, blob) and the placeholder words (`__TREE__`, `__TREE2__`, `__PARENT__`, `__COMMIT__`, `__SHA__`) are in `docs/BRIDGE_BATCH.md`. File contents must never contain those placeholder words.
 - The bridge returns no output: always verify with `git ls-remote` and a fresh clone.

@@ -1,6 +1,6 @@
-# Make bridge: how code changes are pushed
+# Make bridge: the backup way to push code
 
-Chats push code to this repo through the Make scenario "Claude Control Bridge", which calls the GitHub API.
+Chats push with git and the owner's token first ([how](../claude/ACCESS_AND_PUSHING.md)). The backup is the Make scenario "Claude Control Bridge", which calls the GitHub API.
 Rule: one push = one batch commit. The bridge's token can write repository contents, not workflow files.
 
 ## Batch commit (one scenario run = one commit with many files, 4 API calls)
