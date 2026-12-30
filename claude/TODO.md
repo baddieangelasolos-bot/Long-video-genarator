@@ -10,13 +10,11 @@
 Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
 
 ## Waiting or in progress
-- `[?]` **Same clips repeat, some good clips are never used** (30 Dec 2026). Cause found, **no code changed**; do not change or push code without his approval.
+- `[?]` **Same clips repeat, some good clips are never used** (30 Dec 2026). **Built on branch `v5-testing`** (not on `main`): random draw among equal clips, no history (`scripts/random_pick.py`, test `tests/test_random_pick.py`). Simulated on 4 run logs: 40-60% of places had equals, 12-29 clips changed per video, no new rule errors. **Waiting for:** he runs the branch 2-3 times and reviews. Then: read the `PICK` lines and `_planner.random_pick` in the run logs; merge only if he says so.
   - Evidence (run logs, 24 to 29 Dec): about two thirds of the usable seconds in `s01`-`s07` appeared in none of the last 4 videos.
   - Causes: (1) no memory between runs; (2) `catalog_tools.balanced_sample` shows the brain 360 of 413 eligible lines (29 Dec run) and drops lower-rated, shorter ones; (3) tiny intro and outro pools (trophy 1 clip, after_match 7) with strict scene rules; (4) `unsure` clips (34) were not used, clips labelled another player (59) are removed.
   - How the brain picks (checked in code): one request with the whole list, `temperature` 0.3, no tie-break rule; extra good clips are left out; code after it only moves, trims or drops, never swaps in a better clip.
-  - **Owner's idea (30 Dec), the current plan:** where several clips are equal for one slot, pick one at random. Checked: works if **code** (not the brain) draws, **after** the plan, from the whole catalog.
-  - Test on 4 run logs (same type, player status, role, quality 4-5, long enough; goals and celebrations kept): 59% of slots (120 of 204) had another candidate; two draws from one plan shared 33-70% of clips. Among same type and quality the brain leaned to earlier-listed clips (mean position 0.43, 0.5 = none; 168 picks; mild, not proof).
-  - Build on approval: (1) plan as now; (2) `find equals` per slot; (3) draw never-used first (history in his Drive through the Apps Script), random among them; (4) swap a goal only as a whole with its celebration; (5) re-run the rule check, keep the original clip if a swap breaks it; (6) log swaps; tests.
+  - He chose not to have a used-clips history. Unsure and removed clips are still never drawn.
 
 ## Open
 - `[ ]` Glitch fix: the 29 Dec evening run used it; the owner has not said whether any flash remains.
