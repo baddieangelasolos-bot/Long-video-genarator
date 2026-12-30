@@ -14,8 +14,9 @@ Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
   - Evidence (run logs, 24 to 29 Dec): about two thirds of the usable seconds in `s01`-`s07` appeared in none of the last 4 videos.
   - Causes: (1) no memory between runs; (2) `catalog_tools.balanced_sample` shows the brain 360 of 413 eligible lines (29 Dec run) and drops lower-rated, shorter ones; (3) tiny intro and outro pools (trophy 1 clip, after_match 7) with strict scene rules; (4) `unsure` clips (34) were not used, clips labelled another player (59) are removed.
   - How the brain picks (checked in code): one request with the whole list, `temperature` 0.3, no tie-break rule; extra good clips are left out; code after it only moves, trims or drops, never swaps in a better clip.
-  - Proposed: A) used-clips history in his Drive (through the Apps Script), never-used first, in the prompt and as a code rule; B) each run a new seed shuffles whole moments inside each shot type and among equal quality (also rotates the 360 cut); keep a goal's parts together and in time order. Offer a review sheet of `unsure` and removed clips. Template unchanged.
-  - Next step on approval: build A and B with tests, compare two planned runs, then push.
+  - **Owner's idea (30 Dec), the current plan:** where several clips are equal for one slot, pick one at random. Checked: works if **code** (not the brain) draws, **after** the plan, from the whole catalog.
+  - Test on 4 run logs (same type, player status, role, quality 4-5, long enough; goals and celebrations kept): 59% of slots (120 of 204) had another candidate; two draws from one plan shared 33-70% of clips. Among same type and quality the brain leaned to earlier-listed clips (mean position 0.43, 0.5 = none; 168 picks; mild, not proof).
+  - Build on approval: (1) plan as now; (2) `find equals` per slot; (3) draw never-used first (history in his Drive through the Apps Script), random among them; (4) swap a goal only as a whole with its celebration; (5) re-run the rule check, keep the original clip if a swap breaks it; (6) log swaps; tests.
 
 ## Open
 - `[ ]` Glitch fix: the 29 Dec evening run used it; the owner has not said whether any flash remains.
