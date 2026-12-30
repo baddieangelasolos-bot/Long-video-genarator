@@ -35,6 +35,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | push method | 29 Dec 2026 | owner rule: git with his GitHub token first, the Make bridge as backup; docs and claude folder updated, no code changed | - |
 | claude folder | 30 Dec 2026 | MAP.md and TODO.md added, shorter reading order, context rules; no code changed | - |
 | v5-testing | 30 Dec 2026 | owner's idea: after the plan, code draws at random among equal clips for intro, main and outro (`scripts/random_pick.py`); no history | **testing, not on main** |
+| v6-testing | 30 Dec 2026 | v5-testing plus named candidates (`intro bus coming scene candidate 1`), listed in `build/candidates.log` in the run logs | **testing, not on main** |
 
 ## How to add a record
 

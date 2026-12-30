@@ -19,7 +19,27 @@ ACTIONS = ("goal", "penalty", "chance", "skill", "play")    # event families who
 FINISHES = ("goal", "penalty_goal")
 CELEBRATION_REACH_S = 35.0                                  # goal part start -> its celebration's start
 
+SCENES = {  # what the owner calls each kind of clip (v6-testing labels)
+    "bus_arrival": "bus coming scene", "player_exit_bus_or_tunnel": "coming out of bus or tunnel clip",
+    "tunnel_entry": "tunnel entry clip", "dressing_room": "dressing room scene", "training": "training scene",
+    "warmup": "warm-up scene", "trophy_ceremony": "trophy scene", "fans_crowd": "fans scene", "after_match": "after-match scene",
+    "player_portrait": "player portrait scene", "celebration": "celebration clip", "face": "face close-up clip",
+    "wide": "wide play clip", "semi_close": "semi close-up clip", "duel_1v1": "1v1 duel clip",
+    "ball_receive_pass": "receiving the ball clip", "run_making": "running clip", "good_pass_chance": "good pass chance clip",
+    "near_miss_shot": "near miss clip", "goal": "goal clip", "penalty_goal": "penalty goal clip", "close_skill": "close skill clip"}
+
 log = logging.getLogger("random_pick")
+
+
+def label(section: str, shot_types: list[str]) -> str:
+    """'intro bus coming scene'; a whole action names its parts: 'main goal clip + celebration clip'."""
+    names = [SCENES.get(t, t.replace("_", " ")) for t in shot_types]
+    return f"{section} " + " + ".join(n for i, n in enumerate(names) if not i or n != names[i - 1])
+
+
+def _describe(parts: list[dict]) -> str:
+    return "; ".join(f"{g['source_video_file']} {g['start']:.1f}-{g['end']:.1f} {str(g.get('moment') or '')[:90]}".strip()
+                     for g in parts)
 
 
 def _length(s: dict) -> float:
@@ -126,7 +146,8 @@ def apply(plan: dict, ctx: dict, seed: int | None = None, check=None) -> dict:
     check = check or core.validate
     cat, shots = ctx.get("catalog") or [], plan["timeline"]
     seed = random.SystemRandom().randrange(1 << 31) if seed is None else seed
-    report = {"seed": seed, "places": len(shots), "places_with_equals": 0, "changed": 0, "picks": []}
+    report = {"seed": seed, "places": len(shots), "places_with_equals": 0, "changed": 0, "picks": [],
+              "candidate_list": []}
     if not cat:
         return report
     rng = random.Random(seed)
@@ -141,8 +162,15 @@ def apply(plan: dict, ctx: dict, seed: int | None = None, check=None) -> dict:
         if not all(segs[i] for i in unit):
             continue
         options = candidates(unit, shots, segs, cat)
+        first = unit[0]
+        section, clip = shots[first]["section"], number[first]
+        name = label(section, [shots[i]["shot_type"] for i in unit])
+        head = f"{section} clip {clip}: {name}"
         if len(options) < 2:
+            report["candidate_list"] += [f"{head}: only one choice", f"  {_describe([segs[i] for i in unit])}"]
             continue
+        brain = next(k for k, c in enumerate(options) if all(g is segs[i] for g, i in zip(c, unit)))
+        used, refused = brain, set()
         report["places_with_equals"] += len(unit)
         for k in rng.sample(range(len(options)), len(options)):
             new = options[k]
@@ -155,18 +183,24 @@ def apply(plan: dict, ctx: dict, seed: int | None = None, check=None) -> dict:
             if codes - baseline:                            # breaks a rule: undo and draw again
                 for i, old in zip(unit, before):
                     shots[i].update(old)
+                refused.add(k)
                 continue
-            baseline = codes
+            baseline, used = codes, k
             for i, g, old in zip(unit, new, before):
                 segs[i] = g
                 report["changed"] += 1
                 report["picks"].append({"shot_id": shots[i]["shot_id"], "section": shots[i]["section"], "clip": number[i],
-                                        "candidate": k + 1, "of": len(options),
+                                        "label": f"{name} candidate {k + 1}", "candidate": k + 1, "of": len(options),
                                         "from": f"{old['source_video_file']}@{old['trim_start']}",
                                         "to": f"{shots[i]['source_video_file']}@{shots[i]['trim_start']}"})
-                log.info("PICK %s clip %d: drew candidate %d of %d, %s (brain had %s)", shots[i]["section"], number[i],
+                log.info("PICK %s clip %d: %s candidate %d of %d, %s (brain had %s)", shots[i]["section"], number[i], name,
                          k + 1, len(options), report["picks"][-1]["to"], report["picks"][-1]["from"])
             break
+        report["candidate_list"].append(f"{head} ({len(options)} candidates)")
+        for k, parts in enumerate(options):
+            marks = ["USED"] * (k == used) + ["brain's pick"] * (k == brain) + ["refused by a rule"] * (k in refused)
+            report["candidate_list"].append(f"  {name} candidate {k + 1}: {_describe(parts)}"
+                                            + (f"  [{', '.join(marks)}]" if marks else ""))
     log.info("Random pick: %d of %d places had equal clips, %d changed (seed %d)",
              report["places_with_equals"], report["places"], report["changed"], seed)
     return report

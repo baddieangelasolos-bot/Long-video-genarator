@@ -483,6 +483,9 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
             return 4
 
     picks = random_pick.apply(plan, ctx)         # v5-testing: draw among equal clips
+    listing = picks.pop("candidate_list")        # v6-testing: named candidates, sent with the run logs
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).with_name("candidates.log").write_text("\n".join(listing) + "\n")
 
     out = {
         "_planner": {"planner": planner_name, "model_used": report.get("model_used"), "brain_models": list(BRAIN_MODELS),

@@ -36,6 +36,16 @@ class Draw(unittest.TestCase):
             got.add(plan["timeline"][0]["trim_start"])
         self.assertEqual(got, {1.0, 11.0})        # the 4, not the 3, the unsure one or another type; place in the segment kept
 
+    def test_candidates_are_named_by_section_and_scene(self):
+        cat = [{**seg("a", 0, "bus_arrival"), "moment": "bus pulls in"}, seg("b", 0, "bus_arrival"),
+               seg("c", 0, "player_exit_bus_or_tunnel")]
+        plan = {"timeline": [shot(1, "intro", cat[0]), shot(2, "intro", cat[2])]}
+        text = "\n".join(rp.apply(plan, {"catalog": cat}, seed=1, check=no_rules)["candidate_list"])
+        self.assertIn("intro clip 1: intro bus coming scene (2 candidates)", text)
+        self.assertIn("intro bus coming scene candidate 1: a 0.0-4.0 bus pulls in", text)
+        self.assertIn("intro bus coming scene candidate 2: b 0.0-4.0", text)
+        self.assertIn("intro clip 2: intro coming out of bus or tunnel clip: only one choice", text)
+
     def test_goal_moves_only_as_a_whole(self):
         cat = [seg("a", 0, "goal", event="goal_1"), seg("a", 5, "celebration", event="goal_1", role="celebration"),
                seg("b", 0, "goal", event="goal_2"), seg("b", 5, "celebration", event="goal_2", role="celebration"),

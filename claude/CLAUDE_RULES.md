@@ -38,6 +38,7 @@ These rules come from the owner. They apply in every chat until the owner change
 24. **Prove it on samples.** Before saying a video problem is fixed, render samples from the real footage, look at the frames and compare with what the owner showed; keep everything else the same (owner, 28 Dec 2026).
 25. **Save context (owner, 30 Dec 2026).** Read only what START_HERE.md says, then only the files MAP.md gives for the job. Never read the whole repo or dump large files or logs.
 26. **To-do list (owner, 30 Dec 2026).** Every chat tracks its work in [TODO.md](TODO.md): add the task, keep the next step current, tick it off. Keep MAP.md true when files move.
+27. **Keep the chat small (owner, 30 Dec 2026).** Finish the current job in this chat without hitting limits: open files through [MAP.md](MAP.md), forget earlier tasks that have nothing to do with the current prompt (do not re-read or repeat them), keep command output and replies short, and do no work nobody asked for.
 
 ## Updating this folder
 19. When the owner says "update the claude file / folder", follow UPDATE_PROTOCOL.md exactly, push to `main`, and reply that it is done so the owner can switch chats.
