@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brain_guard as bg  # noqa: E402
 import catalog_tools as ct  # noqa: E402
 import plan_report  # noqa: E402
+import random_pick  # noqa: E402
 import shot_events as se  # noqa: E402
 import timeline_core as core  # noqa: E402
 
@@ -481,12 +482,14 @@ def main(argv: list[str] | None = None, client_factory: Callable[[], Any] = make
         if plan is None:
             return 4
 
+    picks = random_pick.apply(plan, ctx)         # v5-testing: draw among equal clips
+
     out = {
         "_planner": {"planner": planner_name, "model_used": report.get("model_used"), "brain_models": list(BRAIN_MODELS),
                      "slot": (BRAIN_MODELS.index(report["model_used"]) + 1) if report.get("model_used") in BRAIN_MODELS else None,
                      "model_chain_report": {k: v for k, v in report.items()
                                                                         if k in ("attempts", "not_served", "repairs", "warnings")},
-                     "notes": plan.pop("_notes", [])},
+                     "notes": plan.pop("_notes", []), "random_pick": picks},
         "target_duration_s": target,
         "music_audible_end_s": round(audible, 3),
         "section_budgets_s": core.section_budgets(target, tpl),
