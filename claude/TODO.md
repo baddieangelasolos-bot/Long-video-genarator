@@ -11,6 +11,7 @@ Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
 
 ## Waiting or in progress
 - `[?]` **Same clips repeat, some good clips are never used** (30 Dec 2026). **Built on branch `v5-testing`** (not on `main`): random draw among equal clips, no history (`scripts/random_pick.py`, test `tests/test_random_pick.py`). Simulated on 4 run logs: 40-60% of places had equals, 12-29 clips changed per video, no new rule errors. **Waiting for:** he runs the branch 2-3 times and reviews. Then: read the `PICK` lines and `_planner.random_pick` in the run logs; merge only if he says so.
+  - `v6-testing` (30 Dec) = `v5-testing`, same cuts, plus named candidates such as `intro bus coming scene candidate 1`, all listed in `build/candidates.log` in the run's zip. He can test this branch instead of v5.
   - Evidence (run logs, 24 to 29 Dec): about two thirds of the usable seconds in `s01`-`s07` appeared in none of the last 4 videos.
   - Causes: (1) no memory between runs; (2) `catalog_tools.balanced_sample` shows the brain 360 of 413 eligible lines (29 Dec run) and drops lower-rated, shorter ones; (3) tiny intro and outro pools (trophy 1 clip, after_match 7) with strict scene rules; (4) `unsure` clips (34) were not used, clips labelled another player (59) are removed.
   - How the brain picks (checked in code): one request with the whole list, `temperature` 0.3, no tie-break rule; extra good clips are left out; code after it only moves, trims or drops, never swaps in a better clip.
