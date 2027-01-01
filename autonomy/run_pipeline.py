@@ -268,7 +268,9 @@ def main():
         e=HERE+'/drive_export.py'
         if not (os.path.exists(e) and os.environ.get('APPS_SCRIPT_URL')): m.notices.append('Drive export not configured: video kept as workflow artifact'); open(BUILD+'/export_failed','w').write('not configured'); return
         ef=BUILD+'/export_failed'
-        try: py(e,S['out'],cwd=PIPE,timeout=3600)
+        try: song=json.load(open(SRC+'/names.json')).get('music','')
+        except Exception: song=''
+        try: py(e,S['out'],cwd=PIPE,timeout=3600,env={'EXPORT_PLAYER':S['player'],'EXPORT_SONG':song})
         except BaseException: open(ef,'w').write('export failed'); raise
         if os.path.exists(ef): os.remove(ef)
     try:

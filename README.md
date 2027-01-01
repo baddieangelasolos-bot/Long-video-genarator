@@ -12,7 +12,7 @@ mails. No video, footage or log is ever stored in this repository.
 
 **v2 is the permanent version** (owner decision, 14 Dec 2026). It is what `main` holds: detailed labelling, numbered
 moments (`goal_1` with its replays and its own celebration) and only the target player's clips. Earlier versions are
-retired and not maintained; there is no undo path. Every change from now on goes into `main`. The old branch `v1-stable`
+retired and not maintained; there is no undo path. Every change from now on goes into `main`. The branch `v1-retired`
 is an unused snapshot.
 
 Details: [docs/VERSION_HISTORY.md](docs/VERSION_HISTORY.md). The rulebook the brain follows is [docs/RENDERING_TEMPLATE.md](docs/RENDERING_TEMPLATE.md) (the file itself is `config/master_rendering_template.json`).

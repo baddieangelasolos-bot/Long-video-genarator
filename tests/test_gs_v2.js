@@ -23,4 +23,12 @@ chk('upload_done file outside outputs folder rejected',post({token:TOKEN,event:'
 chk('upload_done unknown file / bad id',!post({token:TOKEN,event:'upload_done',fileId:'NOPEFILE123'}).ok&&!post({token:TOKEN,event:'upload_done',fileId:'a b'}).ok);
 r=post({token:TOKEN,event:'notice',step:'Upgrade suggestions',message:'m'}); chk('notice event sends its own email',r.ok&&mails.length===1&&/Upgrade suggestions/.test(mails[0][1]));
 chk('old events still work (ping, unknown)',post({token:TOKEN,event:'ping'}).pong===true&&post({token:TOKEN,event:'zzz'}).error==='unknown event');
+const have=new Set(['A + Song.mp4','A + Song 2.mp4','A + Song v5-testing.mp4']);
+ctx.DriveApp.getFolderById=()=>({getFilesByName:n=>{let used=have.has(n);return{hasNext:()=>used,next:()=>{used=false;return{isTrashed:()=>false}}}}});
+fetchResp=resp(200,'https://www.googleapis.com/upload/drive/v3/files?upload_id=abc');
+const named=(title,suffix)=>post({token:TOKEN,event:'upload_init',name:'x.mp4',title,suffix,size:5}).name;
+chk('number follows the song name',named('A + Song','')==='A + Song 3.mp4');
+chk('branch name goes last',named('A + Song','v5-testing')==='A + Song 2 v5-testing.mp4');
+chk('a new title has no number',named('B + Tune (Live)','')==='B + Tune (Live).mp4');
+chk('a slash in the title is refused',!post({token:TOKEN,event:'upload_init',name:'x.mp4',title:'a/b',size:5}).ok);
 console.log(`\n${pass}/${tot} passed`); process.exit(pass===tot?0:1);

@@ -27,13 +27,14 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | no box, any watermark, render report | 27 Dec 2026 | the pale box around the lettering (RGB round trip of the patch) is gone; transparent PNG, blue screen and video watermarks work; read-only report on every video (MediaInfo, PySceneDetect) | **current** |
 | Apps Script auto-deploy | 23 Dec 2026 | `apps-script/Code.gs` is the one copy; workflow `Deploy to Google Apps Script` (clasp) updates the Apps Script project and its web app deployment; the copy moved from `docs/Code_v2_upload.gs` | **current** |
 | claude folder updated | 23 Dec 2026 | end screen, Apps Script copy rule, short-reply and context rules, arrival-clip change; no code changed by this entry | - |
-| arrival clips stay on "unsure" | 22 Dec 2026 | bus, tunnel and dressing-room clips are no longer dropped when Gemini cannot confirm the target player (taken from `v3-testing`); only "no" removes them | **current** |
+| arrival clips stay on "unsure" | 22 Dec 2026 | bus, tunnel and dressing-room clips are no longer dropped when Gemini cannot confirm the target player; only "no" removes them | **current** |
 | end screen picture fix | 26 Dec 2026 | the end screen was joined with a different video time base, so only its sound played (runs of 24 and 25 Dec); the join now matches it and checks the picture length | **current** |
 | fallback chains, Groq and Kilo | 26 Dec 2026 | a chain per step over Gemini, Groq and Kilo ([FALLBACK_CHAINS.md](FALLBACK_CHAINS.md)); Gemini Helium is the brain's first model; Helium and Hydrogen are last for labelling; manual workflow `model-check` | **current** |
 | claude folder updated | 28 Dec 2026 | handover for a new chat: the glitch (a dissolve inside a source clip) is diagnosed, not yet fixed | docs only |
-| glitch fix (source dissolves) | 29 Dec 2026 | a cross-dissolve or fade inside a source clip is cut out before labelling, so no clip can flash the next scene | **current** |
+| glitch fix (source dissolves) | 29 Dec 2026 | a cross-dissolve or fade inside a source clip is cut out before labelling, so no clip can flash the next scene | in current version |
 | push method | 29 Dec 2026 | owner rule: git with his GitHub token first, the Make bridge as backup; docs and claude folder updated, no code changed | - |
 | claude folder | 30 Dec 2026 | MAP.md and TODO.md added, shorter reading order, context rules; no code changed | - |
+| random pick + Drive names | 2 Jan 2027 | code draws at random among equal clips (`scripts/random_pick.py`, candidates in `build/candidates.log`); Drive name is `player + song`, numbered if taken, branch name added off `main`; old branches removed, previous `main` kept as `v1-retired` | **current** |
 
 ## How to add a record
 
@@ -121,9 +122,9 @@ When something changes, add one row to the summary and one section below: the da
 - No code, workflow or template file was changed.
 
 ### Arrival clips stay on "unsure" (22 Dec 2026)
-- Owner decision: take the outro part of the `v3-testing` change into `main`. The master template and outro numbers were already identical on both branches; the only outro-related difference was this filter.
+- Owner decision: take an outro change into `main`. The master template and outro numbers were already identical on both branches; the only outro-related difference was this filter.
 - `CONFIRM_TYPES` in `scripts/shot_events.py` no longer holds `player_exit_bus_or_tunnel` and `tunnel_entry`. They are now removed only when the target is "no" (another player). Goals, penalty goals, celebrations, faces, portraits and unclassified clips still need a "yes". `tunnel_entry` is an outro clip (the video ends on it), so the outro no longer loses it when Gemini cannot read a name or number.
-- Test: `tests/test_outro_tunnel.py` (2 tests). No template, workflow or other v3-testing change was taken.
+- Test: `tests/test_outro_tunnel.py` (2 tests). No template, workflow or other test change was taken.
 
 ### End screen (23 Dec 2026)
 - **Owner request**: the video ends with an end screen clip of its player, added after the music-timed video and not counted in the music time. Drive folder `End screen` (next to `resources`) has the subfolders `Ronaldo`, `Neymar`, `Messi`, `Lamine Yamal` and `Default or other player`. A video of one of the four players uses that player's folder; any other player (or an unknown one) uses the default folder.
@@ -150,6 +151,6 @@ When something changes, add one row to the summary and one section below: the da
 ### Glitch fix (29 Dec 2026)
 - **Owner report**: a very short clip flashes up just before the trophy clip (run of 27 Dec; `s01` about 8.0 s).
 - **Cause**: the source's own cross-dissolve. The cut detector saw hard cuts only, so one "shot" held two scenes.
-- **Change**: the dissolve detector of `v4-testing` is now on `main` (`pipeline/fullscan.py`, `cutq.py`, `shots.py`). The stutter part of that branch is not.
+- **Change**: the dissolve detector is now on `main` (`pipeline/fullscan.py`, `cutq.py`, `shots.py`).
 - **Checked on the real footage**: the old code reproduces the run's rows exactly; the new one finds 31 zones (29 dissolves or fades, 2 hard cuts with one mixed frame); no new row touches a zone; `s02`, `s03`, `s05` are unchanged. Footage lost: `s04` 18.3 s, `s06` 1.2 s, `s07` 0.9 s, `s01` 0.8 s. Three clips of the 27 Dec plan touched a zone (1, 10, 26); samples rendered before and after. Not yet run in a full workflow run.
 - **Test**: `tests/test_dissolve.py` (5).

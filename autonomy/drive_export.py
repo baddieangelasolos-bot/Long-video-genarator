@@ -63,15 +63,27 @@ def ping():
     if not i.get('ok'): log('deployment is answering but cannot start a Drive upload:',i.get('error'),'- paste apps-script/Code.gs, then Deploy > Manage deployments > Edit > New version, and re-authorise'); return 1
     if not host_ok(str(i.get('session',''))): log('session host unexpected'); return 1
     log('PREFLIGHT OK: URL, token, deployment version and Drive access all work'); return 0
+def _clean(text): return re.sub(r'\s+',' ',re.sub(r'[\\/\x00-\x1f\x7f]',' ',str(text or ''))).strip(' .')
+def drive_title(player,song_file,branch):
+    """(title, suffix) for the Drive name: 'Lamine Yamal + Song' and the branch name, '' on main. Apps Script adds 2, 3, ..."""
+    player=_clean(player)
+    if not player or player.upper()=='HIGHLIGHTS': player='Highlights'
+    elif player.islower() or player.isupper(): player=player.title()
+    song=_clean(re.sub(r'\.(mp3|m4a|wav|aac|flac|ogg|opus|wma|mp4)$','',str(song_file or ''),flags=re.I))[:90]
+    return (f'{player[:50]} + {song}' if song else player[:50]), ('' if branch in ('','main') else _clean(branch)[:40])
 def main():
     if len(sys.argv)>1 and sys.argv[1]=='--ping': return ping()
     if len(sys.argv)<2 or not os.path.isfile(sys.argv[1]): log('video file missing'); return 1
     path=sys.argv[1]; total=os.path.getsize(path); name=re.sub(r'[^A-Za-z0-9._-]','_',os.path.basename(path))[:100]
     if not name.lower().endswith('.mp4'): name+='.mp4'
     if not (os.environ.get('APPS_SCRIPT_URL') and os.environ.get('WEBHOOK_TOKEN')): log('APPS_SCRIPT_URL / WEBHOOK_TOKEN not set'); return 1
-    init=call('upload_init',name=name,size=total)
+    extra={}
+    if os.environ.get('EXPORT_PLAYER'):
+        t,sfx=drive_title(os.environ['EXPORT_PLAYER'],os.environ.get('EXPORT_SONG',''),os.environ.get('GITHUB_REF_NAME',''))
+        extra=dict(title=t,suffix=sfx)
+    init=call('upload_init',name=name,size=total,**extra)
     if not init.get('ok'): log('session refused:',init.get('error')); return 1
-    session=init['session']
+    session=init['session']; name=init.get('name') or name      # the name Apps Script chose in Drive
     if not host_ok(session): log('refusing to upload to unexpected host'); return 1
     h=hashlib.sha256(); log(f'uploading {name} ({total} bytes) in {CHUNK//1024} KiB chunks')
     sent=0; fails=0; final=None

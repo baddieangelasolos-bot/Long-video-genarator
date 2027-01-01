@@ -10,7 +10,18 @@ var MAX_BODY = 20000;
 var MAX_MSG = 4000;
 var MAX_EMAILS_PER_10MIN = 20;
 var MAX_UPLOAD_BYTES = 2147483648;
-var UPLOAD_NAME_RE = /^[A-Za-z0-9._-]{1,100}\.mp4$/;
+var UPLOAD_NAME_RE = /^[^\/\\\x00-\x1f\x7f.][^\/\\\x00-\x1f\x7f]{0,195}\.mp4$/;
+
+// "Player + Song.mp4"; if that name is already in the outputs folder: "Player + Song 2.mp4", 3, ... A branch name goes last.
+function freeName_(folderId, title, suffix) {
+  var folder = DriveApp.getFolderById(folderId), tail = (suffix ? ' ' + suffix : '') + '.mp4';
+  for (var n = 1; n <= 500; n++) {
+    var name = title + (n > 1 ? ' ' + n : '') + tail, it = folder.getFilesByName(name), used = false;
+    while (it.hasNext()) { if (!it.next().isTrashed()) { used = true; } }
+    if (!used) { return name; }
+  }
+  return title + ' ' + new Date().getTime() + tail;
+}
 
 function props_() { return PropertiesService.getScriptProperties(); }
 
@@ -112,6 +123,7 @@ function uploadInit_(b) {
   if (!outId) { return { ok: false, error: 'OUTPUTS_ID not set: run initialSetup' }; }
   var name = String(b.name || '');
   var size = Number(b.size);
+  if (b.title) { name = freeName_(outId, String(b.title).substring(0, 150), String(b.suffix || '').substring(0, 40)); }
   if (!UPLOAD_NAME_RE.test(name)) { return { ok: false, error: 'bad file name' }; }
   if (!(size > 0) || size > MAX_UPLOAD_BYTES || Math.floor(size) !== size) { return { ok: false, error: 'bad size' }; }
   var resp = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
@@ -126,7 +138,7 @@ function uploadInit_(b) {
   var h = resp.getAllHeaders();
   var loc = h['Location'] || h['location'];
   if (code !== 200 || !loc) { Logger.log('upload_init failed: ' + code + ' ' + String(resp.getContentText()).substring(0, 300)); return { ok: false, error: 'drive refused session (' + code + ')' }; }
-  return { ok: true, session: String(loc) };
+  return { ok: true, session: String(loc), name: name };
 }
 function uploadDone_(b) {
   var id = String(b.fileId || '');
