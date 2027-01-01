@@ -10,10 +10,9 @@ mails. No video, footage or log is ever stored in this repository.
 
 ## Current version
 
-**v2 is the permanent version** (owner decision, 14 Dec 2026). It is what `main` holds: detailed labelling, numbered
-moments (`goal_1` with its replays and its own celebration) and only the target player's clips. Earlier versions are
-retired and not maintained; there is no undo path. Every change from now on goes into `main`. The branch `v1-retired`
-is an unused snapshot.
+**`main` is the current version**: detailed labelling, numbered moments, only the target player's clips, and a random
+draw among equal clips so runs differ. The video is saved in Drive as `player + song`. `v1-retired` is the previous
+`main`; `v5-testing` is a kept test branch.
 
 Details: [docs/VERSION_HISTORY.md](docs/VERSION_HISTORY.md). The rulebook the brain follows is [docs/RENDERING_TEMPLATE.md](docs/RENDERING_TEMPLATE.md) (the file itself is `config/master_rendering_template.json`).
 

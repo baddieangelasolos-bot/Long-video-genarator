@@ -35,6 +35,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | push method | 29 Dec 2026 | owner rule: git with his GitHub token first, the Make bridge as backup; docs and claude folder updated, no code changed | - |
 | claude folder | 30 Dec 2026 | MAP.md and TODO.md added, shorter reading order, context rules; no code changed | - |
 | random pick + Drive names | 2 Jan 2027 | code draws at random among equal clips (`scripts/random_pick.py`, candidates in `build/candidates.log`); Drive name is `player + song`, numbered if taken, branch name added off `main`; old branches removed, previous `main` kept as `v1-retired` | **current** |
+| claude folder | 2 Jan 2027 | migration: handover, to-do and docs brought up to date; "I wanna migrate" starts the migration automatically | - |
 
 ## How to add a record
 

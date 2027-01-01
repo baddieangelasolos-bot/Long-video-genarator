@@ -19,7 +19,7 @@ Started by hand (`workflow_dispatch`; inputs `tag`, `files_json`, `purge_all`; o
 | verify_output | `run_pipeline.py` | size, fps and length must match the plan |
 | watermark_prep (optional) | `autonomy/watermark_overlay.py` | downloads the green-screen image of Drive `Watermark`, keys it, writes `build/watermark/watermark_blend.png`+`.json`; `master_render` (`render_video.py --watermark`) blends it (Overlay 70 percent) inside every clip's own encode, boxes only; the end screen never gets it |
 | end_screen (optional) | `autonomy/end_screen.py` | adds the player's end screen clip (Drive `End screen/<player>`, default folder for other players) after the music-timed video, outside the music time |
-| export | `autonomy/drive_export.py` | uploads to Drive `outputs` through the Apps Script |
+| export | `autonomy/drive_export.py` | uploads to Drive `outputs` through the Apps Script as `player + song` (2, 3... if taken; branch name added off `main`) |
 | after every run | `autonomy/email_logs.py` | mails `pipeline-logs.zip` (secrets removed) |
 
 ## 2. Folder map
@@ -64,3 +64,5 @@ Repository secrets: `GEMINI_API_KEY` (required), `GROQ_API_KEY` and `KILO_API_KE
 
 ## 9. Conventions
 Python 3, type hints, small pure functions with a docstring that says why. Rules live in the template or in named constants, never as magic numbers in the middle of code. Every rule has an id (`E-` error, `W-` warning, `C-` composition). Every change has a test and a record in `docs/VERSION_HISTORY.md`.
+
+After the brain's plan is accepted, `scripts/random_pick.py` draws at random among equal clips (same scene, role, player mark and quality tier); every candidate is listed in `build/candidates.log`, the draws are `PICK` lines in the build log and `_planner.random_pick` in `timeline.json`.

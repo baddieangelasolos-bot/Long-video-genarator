@@ -1,6 +1,6 @@
 # Update protocol: when the owner says "update the claude file" (or folder) or that he wants to migrate
 
-The owner says this before moving to a new chat. Your job: make `claude/` true and complete for the next Claude, push it, and tell the owner it is done.
+When the owner says he wants to migrate (for example "I wanna migrate"), do the whole migration automatically, without asking first: run every step below by yourself. The owner says this before moving to a new chat. Your job: make `claude/` true and complete for the next Claude, push it, and tell the owner it is done.
 
 ## Steps
 1. **Get current.** Fresh clone of `main`; `git log --oneline -10`; `git ls-remote` for every branch and its commit id.

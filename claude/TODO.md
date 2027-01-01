@@ -10,14 +10,18 @@
 Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
 
 ## Waiting or in progress
-- `[?]` **Random draw among equal clips** is on `main` (2 Jan 2027). Waiting for his review of a full run: read the `PICK` lines and `build/candidates.log` in the run's zip.
+- `[?]` **Random draw among equal clips** (on `main`): waiting for his review of a full run. Read the `PICK` lines and `build/candidates.log` in the run's zip.
+- `[?]` Asked him 2 Jan: add the new Drive naming to `v5-testing`? No answer; leave `v5-testing` unchanged until he says yes.
 
 ## Open
-- `[ ]` Glitch fix: the 29 Dec evening run used it; the owner has not said whether any flash remains.
+- `[ ]` First run of the new `main`: check the Drive name (`player + song`).
+- `[ ]` Glitch fix: the owner has not said whether any flash remains.
 - `[ ]` Render report of 27 Dec: 318 very short shots from 27.37 s (clip 12, `s07` 61.6 s). Not checked.
-- `[ ]` Owner: revoke the pasted GitHub token. Put a clip in End screen `Default or other player`.
+- `[ ]` End screen subfolder `Default or other player` was empty (26 Dec): other players get no end screen until a clip is there.
+- `[ ]` Owner: revoke the GitHub token pasted in chat (remind once).
 
 ## Done
+- `[x]` 2 Jan 2027: migration; "I wanna migrate" now starts it automatically (rule 22).
 - `[x]` 2 Jan 2027: `v6-testing` became `main`, old `main` kept as `v1-retired`, other branches deleted (not `v5-testing`); Drive names `player + song`. The stutter fix of the deleted test branch is not on `main`.
 - `[x]` 30 Dec: this list and MAP.md added, shorter reading order.
 - `[x]` 29 Dec: push with the token first (`b30f052`).
