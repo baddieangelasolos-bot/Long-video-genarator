@@ -24,9 +24,10 @@ while True:
 d=np.array(d); bounds=[int(x) for x in np.cumsum([c['frames'] for c in EDL])[:-1]]
 def weak(b):
     loc=np.median(np.concatenate([d[max(b-12,0):max(b-2,0)],d[b+8:b+18]])); return d[max(b-1,0):b+2].max()<max(6,3*loc+4)
-wk=[(c['id'],b) for c,b in zip(EDL[1:],bounds) if c['sec']!='intro' and weak(b)]; print('boundaries with NO cut spike:',wk)
+wk=[(c['id'],b) for c,b in zip(EDL[1:],bounds) if c['sec']!='intro' and not c.get('fx_in') and weak(b)]   # a cut under an effect is meant to be hidden; print('boundaries with NO cut spike:',wk)
 if wk: problems.append('boundaries without cut')
 st=set(); [st.update(range(b,b+7)) for b in bounds]
+for c,a,e in zip(EDL,[0]+bounds,bounds+[exp]): st.update(range(a,a+c.get('fx_in',0)+7)); st.update(range(e-c.get('fx_out',0),e+1) if c.get('fx_out') else ())   # flashes of transition effects
 sp=[(i,round(float(d[i]),1)) for i in range(7,len(d)) if d[i]>30 and i not in st]; print('internal spikes >30:',sp)
 if sp: problems.append('possible hidden cuts (inspect sheets at these frames)')
 if A:

@@ -21,6 +21,7 @@ docs/
   README.md               this index
   RENDERING_TEMPLATE.md   the master rendering template, readable
   FALLBACK_CHAINS.md      the model chain of every AI step (changes with the code)
+  EFFECTS.md              transition effects (branch v7-effects-testing)
   VERSION_HISTORY.md      versions and change records
   HOW_IT_WORKS.md         architecture and usage
   SETUP_GUIDE.md          setup and mails

@@ -20,6 +20,7 @@ Drive -> fetch_drive -> inventory -> identify -> scan -> shots + labels -> brain
 | End screen | `autonomy/end_screen.py` | `test_end_screen`, `test_gs_endscreen.js` |
 | Models, quota, halt mails | `autonomy/gemini_router.py` (`CHAINS`), `autonomy/free_providers.py`, `script_planner.py` (`MODEL_FALLBACK_CHAIN`), `scripts/brain_guard.py`, `docs/FALLBACK_CHAINS.md` | `test_brain_rule`, `test_fallback_chains` |
 | Drive and Apps Script | `autonomy/fetch_drive.py`, `autonomy/drive_export.py` (Drive file name: `drive_title`), `apps-script/Code.gs` (`freeName_`) | `test_drive_name`, `test_gs_*.js`, `test_deploy_workflow` |
+| Transition effects (branch `v7-effects-testing`) | `config/effects.txt`, `scripts/transitions.py`, `scripts/effects_plan.py`, `docs/EFFECTS.md` | `test_effects` |
 | Mails and reports | `autonomy/email_logs.py`, `autonomy/render_report.py`, `scripts/plan_report.py`, `scripts/label_health.py` | `test_email_logs`, `test_render_report` |
 | Rules the brain follows | `config/master_rendering_template.json` (change only if the owner says so), `docs/RENDERING_TEMPLATE.md` | |
 | Old render path (rarely needed) | the rest of `pipeline/`, `known_good/` | |

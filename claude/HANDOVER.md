@@ -3,6 +3,7 @@
 Written 2 Jan 2027 (migration). **Current tasks and progress: [TODO.md](TODO.md).** If the repo says something newer (`git log`, `docs/VERSION_HISTORY.md`), trust the repo and tell the owner.
 
 ## Last job (2 Jan 2027)
+- **On branch `v7-effects-testing` only** (not on `main`): the transition effects from his CapCut recording, see `docs/EFFECTS.md`. Waiting for his test run. He rejected the first preview of effects Claude had designed itself: use his effects only.
 - `v6-testing` became `main`: random draw among equal clips, named candidates (`build/candidates.log`).
 - Drive name: `player + song.mp4`; `2`, `3`... after the song if taken; branch name last for any branch but `main`. Apps Script deployed successfully.
 - Old branches deleted on his order; he got a backup file (`deleted-branches-backup.bundle`) with the two deleted test branches' own commits.

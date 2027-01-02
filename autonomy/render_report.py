@@ -31,7 +31,17 @@ def short_shots(proxy):
     return len(scenes), [round(a.get_seconds(), 2) for a, b in scenes if b.get_seconds() - a.get_seconds() < FLASH_S]
 
 
-def check(video, music_s, outdir):
+def outside_effects(times, effects):
+    """A transition effect's flash is meant: drop 'very short shots' that lie on a cut that carries an effect."""
+    try:
+        with open(effects) as f:
+            cuts = [c["at_s"] for c in json.load(f)["cuts"]]
+    except (OSError, TypeError, ValueError, KeyError):
+        return times
+    return [t for t in times if all(abs(t - c) > 1.0 for c in cuts)]
+
+
+def check(video, music_s, outdir, effects=None):
     """Returns {'summary': one line, 'warnings': [...], ...} and writes render_report.json (and mediainfo.txt) to outdir."""
     os.makedirs(outdir, exist_ok=True)
     rep = {"warnings": []}
@@ -53,6 +63,7 @@ def check(video, music_s, outdir):
             rep["warnings"].append(f"picture stands still for over {FREEZE_S} s at {float(start):.1f} s")
         try:
             rep["shots"], rep["very_short_shots_at"] = short_shots(proxy)
+            rep["very_short_shots_at"] = outside_effects(rep["very_short_shots_at"], effects)
         except Exception as e:                               # noqa: BLE001 - the tool is optional
             rep["shots"], rep["very_short_shots_at"] = None, []
             rep["cut_check"] = f"not run: {type(e).__name__}: {e}"[:160]

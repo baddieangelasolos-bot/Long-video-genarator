@@ -199,11 +199,20 @@ def main():
         res=WO.apply(d); m.log('watermark: '+res)
         if res.startswith('skipped'): m.notices.append('WATERMARK '+res+': the video is rendered WITHOUT a watermark')
         else: S['watermark']=res
+    def effects():
+        sys.path.insert(0,ROOT+'/scripts'); import effects_plan as EP
+        out=BUILD+'/effects.json'
+        if os.path.exists(out): os.remove(out)
+        r=EP.plan(BUILD+'/timeline.json',WORK+'/analysis/shot_catalog.json',ROOT+'/config/effects.txt',out)
+        for c in r['cuts']: m.log(f"effect at {c['at_s']} s ({c['place']}, {c['mode']}): {c['effect']}")
+        m.notices+=['EFFECTS: '+w for w in r['warnings']]
+        S['effects']=f"{len(r['cuts'])} transition effects: "+', '.join(f"{c['effect']} at {c['at_s']:.0f} s" for c in r['cuts'])
+        m.log(S['effects'])
     def master_render():
         spec=json.load(open(TPL))['render_spec']; fps=int(spec['fps'])
         cfg=json.load(open(PIPE+'/config.json')); cfg['fps']=fps; json.dump(cfg,open(PIPE+'/config.json','w'),indent=1)      # verify_output and qa compare against config fps
         S['out']=outname()
-        stream([sys.executable,ROOT+'/scripts/render_video.py','--template',TPL,'--timeline',BUILD+'/timeline.json','--sources-dir',SRC,'--music',SRC+'/music.m4a','--out',S['out'],'--no-beats','--edl-out',PIPE+'/edl.json']+(['--watermark',BUILD+'/watermark/watermark_blend.png'] if os.path.exists(BUILD+'/watermark/watermark_blend.png') else []),ROOT,19000)
+        stream([sys.executable,ROOT+'/scripts/render_video.py','--template',TPL,'--timeline',BUILD+'/timeline.json','--sources-dir',SRC,'--music',SRC+'/music.m4a','--out',S['out'],'--no-beats','--edl-out',PIPE+'/edl.json']+(['--watermark',BUILD+'/watermark/watermark_blend.png'] if os.path.exists(BUILD+'/watermark/watermark_blend.png') else [])+(['--effects',BUILD+'/effects.json'] if os.path.exists(BUILD+'/effects.json') else []),ROOT,19000)
         m.log('master render: '+open(S['out']+'.report.json').read().replace('\n',' ')[:400])
     def plan():
         if MASTER: return plan_master()
@@ -257,7 +266,7 @@ def main():
         if (st['width'],st['height'])!=(1920,1080) or abs(float(n)/float(d)-FPSOUT)>0.01 or abs(dur-S['final_len'])>0.1: raise M.Halt(f'output spec violated protected goals: {st["width"]}x{st["height"]} {float(n)/float(d):.2f}fps {dur:.2f}s vs 1920x1080 30fps {S["final_len"]}s')
     def render_report():
         import render_report as RR      # read-only: a report on the finished file (MediaInfo, FFmpeg checks, PySceneDetect)
-        r=RR.check(S['out'],S['final_len'],WORK+'/analysis'); m.log('render report: '+r['summary']); S['render_report']=r['summary']
+        r=RR.check(S['out'],S['final_len'],WORK+'/analysis',BUILD+'/effects.json'); m.log('render report: '+r['summary']); S['render_report']=r['summary']
         m.notices+=['Render report: '+w for w in r['warnings']]
     def end_screen():
         import end_screen as ES
@@ -277,7 +286,7 @@ def main():
         old=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('style',style,{'optional':True,'retries':1}),('style_ai',style_ai,{'optional':True,'retries':0}),('beat',beat,{'retries':1}),('scan',scan,{}),
                            ('plan',plan,{}),('edl',edl,{'retries':4}),('watermark',watermark,{'optional':True,'retries':1}),('cards',cards,{}),('grade',grade,{'optional':True,'retries':1}),
                            ('render',render,{'retries':3}),('assemble',assemble,{}),('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('render_report',render_report,{'optional':True,'retries':0}),('export',export,{'optional':True,'retries':0}))
-        master=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('scan',scan,{}),('plan',plan,{}),('master_plan',master_plan,{'retries':1}),('watermark_prep',watermark_prep,{'optional':True,'retries':1}),('master_render',master_render,{'retries':1}),
+        master=(('prepare',prepare,{}),('fetch',fetch,{'retries':3}),('inventory',inventory,{}),('identify',identify,{'optional':True,'retries':0}),('scan',scan,{}),('plan',plan,{}),('master_plan',master_plan,{'retries':1}),('watermark_prep',watermark_prep,{'optional':True,'retries':1}),('effects',effects,{'optional':True,'retries':1}),('master_render',master_render,{'retries':1}),
                            ('qa',qa,{'retries':1}),('verify_output',verify_output,{'retries':0}),('end_screen',end_screen,{'optional':True,'retries':1}),('render_report',render_report,{'optional':True,'retries':0}),('export',export,{'optional':True,'retries':0}))
         for name,fn,kw in (master if MASTER else old):
             m.stage(name,fn,**kw)

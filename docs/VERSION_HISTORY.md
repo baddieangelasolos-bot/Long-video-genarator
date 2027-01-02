@@ -36,6 +36,7 @@ The owner and the code count versions in two ways. This page keeps both in one p
 | claude folder | 30 Dec 2026 | MAP.md and TODO.md added, shorter reading order, context rules; no code changed | - |
 | random pick + Drive names | 2 Jan 2027 | code draws at random among equal clips (`scripts/random_pick.py`, candidates in `build/candidates.log`); Drive name is `player + song`, numbered if taken, branch name added off `main`; old branches removed, previous `main` kept as `v1-retired` | **current** |
 | claude folder | 2 Jan 2027 | migration: handover, to-do and docs brought up to date; "I wanna migrate" starts the migration automatically | - |
+| v7 effects test | 2 Jan 2027 | 12 transition effects chosen by the owner, drawn by code, set in `config/effects.txt` | **testing**, branch `v7-effects-testing` only |
 
 ## How to add a record
 
@@ -155,3 +156,8 @@ When something changes, add one row to the summary and one section below: the da
 - **Change**: the dissolve detector is now on `main` (`pipeline/fullscan.py`, `cutq.py`, `shots.py`).
 - **Checked on the real footage**: the old code reproduces the run's rows exactly; the new one finds 31 zones (29 dissolves or fades, 2 hard cuts with one mixed frame); no new row touches a zone; `s02`, `s03`, `s05` are unchanged. Footage lost: `s04` 18.3 s, `s06` 1.2 s, `s07` 0.9 s, `s01` 0.8 s. Three clips of the 27 Dec plan touched a zone (1, 10, 26); samples rendered before and after. Not yet run in a full workflow run.
 - **Test**: `tests/test_dissolve.py` (5).
+
+### v7 effects test (2 Jan 2027, branch `v7-effects-testing`)
+- **Owner request**: the transitions of his CapCut screen recording (without Abandoned TV, Glass-cutting, Vertical Flash), with fixed, random or brain-picked placement. Details: [EFFECTS.md](EFFECTS.md).
+- **Code**: new `scripts/transitions.py`, `scripts/effects_plan.py`, `config/effects.txt`; new optional stage `effects`; `render_video.py --effects`; `qa.py` and `render_report.py` ignore effect flashes. No Apps Script, workflow or template change.
+- **Checked**: `tests/test_effects.py` (9); each effect compared frame by frame with the recording; a 13-clip sample rendered with the real clip renderer. **Not verified on a full GitHub Actions run.**

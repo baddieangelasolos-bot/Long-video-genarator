@@ -1,0 +1,22 @@
+# Transition effects between clips. Edit this file and save; the next run on this branch uses it.
+#
+# WHO PICKS          fixed  = always the one effect you write
+#                    random = the workflow picks from your list (never the same one twice in a row)
+#                    brain  = Gemini picks from your list by looking at what the two clips show
+#                    off    = plain cut
+#
+# EFFECT NAMES       glare_3  glare_2  scorched  neon_burn  film_erase  laser_spasm
+#                    light_fragments  glowburst_2  neon_leak  cyber_flare  pastel_motion  sunset_flash
+#
+# PLACE            = WHO PICKS  EFFECTS
+intro_to_main      = fixed   scorched
+after_first_goal   = fixed   glowburst_2
+after_other_goals  = random  neon_burn, laser_spasm, pastel_motion
+before_close_up    = brain   glare_3, glare_2, cyber_flare, neon_leak, light_fragments
+inside_intro       = random  film_erase, light_fragments, cyber_flare
+main_to_outro      = fixed   sunset_flash
+other_cuts         = off
+
+# LIMITS
+max_per_video      = 10
+min_gap_seconds    = 8

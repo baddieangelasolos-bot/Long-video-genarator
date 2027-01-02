@@ -10,6 +10,7 @@
 Marks: `[ ]` open, `[~]` in progress, `[?]` waiting for the owner, `[x]` done.
 
 ## Waiting or in progress
+- `[?]` **Transition effects** (2 Jan, branch `v7-effects-testing` only; `main` untouched on his order): built and tested in the sandbox. Waiting for his full run of that branch and his verdict. Then: tune `scripts/transitions.py` or `config/effects.txt`, or merge if he says so.
 - `[?]` **Random draw among equal clips** (on `main`): waiting for his review of a full run. Read the `PICK` lines and `build/candidates.log` in the run's zip.
 - `[?]` Asked him 2 Jan: add the new Drive naming to `v5-testing`? No answer; leave `v5-testing` unchanged until he says yes.
 

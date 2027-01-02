@@ -6,6 +6,8 @@ Names without a prefix are Gemini (Google) models; `groq:` and `kilo:` models ne
 **Keep this file current:** every change to a chain is made here in the same commit. `tests/test_fallback_chains.py` fails when
 this file and the code differ.
 
+Picking a transition effect (only for `brain` places, one call a run, [EFFECTS.md](EFFECTS.md)) uses the `reason` chain.
+
 ## Planner, the brain (`MODEL_FALLBACK_CHAIN` in `scripts/script_planner.py`)
 
 Writes the edit plan with the whole master template. Gemini only.

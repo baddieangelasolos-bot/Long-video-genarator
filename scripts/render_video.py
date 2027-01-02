@@ -199,7 +199,7 @@ def run_ffmpeg(cmd: list[str], what: str) -> None:
 
 
 def render_clip(idx: int, shot: dict, frames: int, src_path: Path,
-                punch: bool, spec: dict, workdir: Path, watermark: dict | None = None) -> Path:
+                punch: bool, spec: dict, workdir: Path, watermark: dict | None = None, fx: dict | None = None) -> Path:
     """Render one clip. Exactly `frames` frames are written (-frames:v), so timing is frame-exact.
     `watermark` (26 Dec 2026, optional): {'png': path, ...regions} from autonomy/watermark_overlay.py; blended onto the finished
     frame inside small regions only (the letterbox, timing and every other pixel are unchanged)."""
@@ -209,6 +209,12 @@ def render_clip(idx: int, shot: dict, frames: int, src_path: Path,
     vf = build_vf(spec, dur, speed, punch)
     ins = ["-ss", f"{shot['trim_start']:.4f}", "-t", f"{dur * speed + 0.5:.4f}",  # +0.5 s: decoder head-room
            "-i", str(src_path)]
+    if fx:
+        try:
+            render_with_effects(idx, shot, frames, src_path, vf, ins, spec, out, watermark, fx)
+            return out
+        except Exception as exc:  # noqa: BLE001 - an effect must never stop a video
+            log.warning("WARNING effect on %s failed (%s): clip rendered without it", shot["shot_id"], exc)
     if watermark:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "autonomy"))
         import watermark_overlay as WO
@@ -222,6 +228,69 @@ def render_clip(idx: int, shot: dict, frames: int, src_path: Path,
            "-f", "mpegts", str(out)]
     run_ffmpeg(cmd, f"rendering {shot['shot_id']} ({shot['source_video_file']} @ {shot['trim_start']}s)")
     return out
+
+
+def _colour_tags(src_path: Path) -> str:
+    """The source's colour tags as a setparams filter ('' if none): the raw pipe would otherwise drop them."""
+    res = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=color_range,color_space,color_transfer,color_primaries", "-of", "json", str(src_path)],
+                         capture_output=True, text=True)
+    try:
+        st = json.loads(res.stdout)["streams"][0]
+    except (ValueError, KeyError, IndexError):
+        return ""
+    keys = {"color_range": "range", "color_space": "colorspace", "color_transfer": "color_trc",
+            "color_primaries": "color_primaries"}
+    opts = [f"{v}={st[k]}" for k, v in keys.items() if st.get(k) not in (None, "", "unknown", "reserved")]
+    return "setparams=" + ":".join(opts) if opts else ""
+
+
+def render_with_effects(idx: int, shot: dict, frames: int, src_path: Path, vf: str, ins: list, spec: dict,
+                        out: Path, watermark: dict | None, fx: dict) -> None:
+    """Same picture chain and encoder as render_clip, but the frames pass through Python once so the transition effect can be
+    drawn on the first / last frames. The watermark is blended AFTER the effect, so it stays on top."""
+    import transitions as TR
+    w, h = spec["canvas"]["width"], spec["canvas"]["height"]
+    lb = spec["letterbox"]
+    top, height = (lb["bar_height"], lb["content_height"]) if lb["enabled"] else (0, h)
+    todo = TR.frame_plan(frames, fx)
+    decode = ["ffmpeg", "-hide_banner", "-loglevel", "error", *ins, "-vf", vf, "-frames:v", str(frames),
+              "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]
+    raw_in = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-"]
+    base = ",".join(x for x in ("setsar=1", _colour_tags(src_path)) if x)
+    if watermark:
+        import watermark_overlay as WO
+        graph = f"[1:v]null[wm0];[0:v]{base}[base0];" + WO.blend_filter(watermark, base="base0", wm="wm0", out="vout")
+        raw_in += ["-loop", "1", "-framerate", str(FPS), "-i", watermark["png"]]
+        flt = ["-filter_complex", graph, "-map", "[vout]"]
+    else:
+        flt = ["-vf", base]
+    encode = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *raw_in, *flt, "-frames:v", str(frames),
+              *video_args(spec), "-f", "mpegts", str(out)]
+    size = w * h * 3 // 2
+    errs = [out.with_suffix(".dec.log"), out.with_suffix(".enc.log")]
+    with open(errs[0], "wb") as e1, open(errs[1], "wb") as e2:
+        dec = subprocess.Popen(decode, stdout=subprocess.PIPE, stderr=e1)
+        enc = subprocess.Popen(encode, stdin=subprocess.PIPE, stderr=e2)
+        done = 0
+        try:
+            while done < frames:
+                buf = dec.stdout.read(size)
+                if len(buf) < size:
+                    break
+                if done in todo:
+                    buf = TR.on_yuv(buf, w, h, *todo[done], top, height)
+                enc.stdin.write(buf)
+                done += 1
+            enc.stdin.close()
+            dec.stdout.close()
+            codes = (dec.wait(timeout=600), enc.wait(timeout=600))
+        finally:
+            for p in (dec, enc):
+                if p.poll() is None:
+                    p.kill()
+    if done != frames or codes[1] != 0:
+        raise RenderError(f"{done}/{frames} frames, ffmpeg exit {codes}: {errs[1].read_text(errors='replace')[-300:]}")
 
 
 def concat_and_mux(segments: list[Path], music: str, out_path: Path, target_s: float, spec: dict, workdir: Path) -> None:
@@ -291,6 +360,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--edl-out", default=None,
                     help="write [{id, sec, frames}] of the rendered edit (the old pipeline's qa.py reads this format)")
     ap.add_argument("--no-letterbox", action="store_true", help="override the template: full-frame 16:9")
+    ap.add_argument("--effects", default=None, help="build/effects.json from scripts/effects_plan.py: transition effects")
     ap.add_argument("--watermark", default=None,
                     help="watermark_blend.png made by autonomy/watermark_overlay.py (its .json sits next to it); blended on every clip")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -373,13 +443,22 @@ def main(argv: list[str] | None = None) -> int:
         wm = json.load(open(os.path.splitext(args.watermark)[0] + ".json"))
         wm["png"] = str(Path(args.watermark).resolve())
         log.info("Watermark on every clip: %d region(s), Overlay blend %d%%", len(wm["regions"]), round(wm["opacity"] * 100))
+    clip_fx: list[dict] = [{} for _ in shots]
+    if args.effects and os.path.exists(args.effects):
+        try:
+            import transitions as TR
+            cuts = json.loads(Path(args.effects).read_text(encoding="utf-8"))["cuts"]
+            clip_fx = TR.clip_effects(frames, [s["shot_id"] for s in shots], cuts, FPS)
+            log.info("Transition effects on %d cut(s)", sum(1 for f in clip_fx if "tail" in f))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("WARNING effects file unusable (%s): rendering with plain cuts", exc)
     try:
         segs: dict[int, Path] = {}
         # a zoom_punch_cut on shot i+1 puts the push-in on the TAIL of shot i
         punch_tail = {i for i in range(len(shots) - 1) if shots[i + 1]["transition"] == "zoom_punch_cut"}
         with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
             futs = {pool.submit(render_clip, i, s, frames[i], Path(args.sources_dir) / os.path.basename(s["source_video_file"]),
-                                i in punch_tail, spec, workdir, wm): i
+                                i in punch_tail, spec, workdir, wm, clip_fx[i]): i
                     for i, s in enumerate(shots)}
             for n, fut in enumerate(as_completed(futs), 1):
                 i = futs[fut]
@@ -400,8 +479,9 @@ def main(argv: list[str] | None = None) -> int:
               "encoder": dict(zip(("preset", "crf"), encoder_settings(spec)))}
     Path(str(out_path) + ".report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     if args.edl_out:
-        Path(args.edl_out).write_text(json.dumps([{"id": s["shot_id"], "sec": s["section"], "frames": frames[i]}
-                                                  for i, s in enumerate(shots)]), encoding="utf-8")
+        Path(args.edl_out).write_text(json.dumps([{"id": s["shot_id"], "sec": s["section"], "frames": frames[i],
+                                                  "fx_in": clip_fx[i].get("head", ("", 0))[1],
+                                                  "fx_out": clip_fx[i].get("tail", ("", 0))[1]} for i, s in enumerate(shots)]), encoding="utf-8")
     log.info("DONE %s - %s", out_path, verified)
     return 0
 

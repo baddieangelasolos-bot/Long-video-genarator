@@ -1,5 +1,7 @@
 # Status (29 Dec 2026)
 
+**Branch `v7-effects-testing` (2 Jan 2027)**: transition effects ([EFFECTS.md](EFFECTS.md)); waiting for the owner's test run; `main` is unchanged.
+
 **Version**: workflow v2 is the permanent version (owner decision, 14 Dec 2026): detailed labelling and target player only, on `main`. Earlier versions are retired.
 Default path: the master path (`MASTER_RENDER=1`), see [HOW_IT_WORKS.md](HOW_IT_WORKS.md); the rules it follows are in [RENDERING_TEMPLATE.md](RENDERING_TEMPLATE.md); the version records are in [VERSION_HISTORY.md](VERSION_HISTORY.md).
 
